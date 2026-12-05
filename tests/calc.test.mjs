@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { entryMinutes, expectedMin, monthSummary, overlaps, nationalHolidays, parseCSV, normDate, normTime, DEFAULT_SETTINGS } from '../js/calc.js';
+
+const S = { ...DEFAULT_SETTINGS, controleJornada: true };
+test('duração com pausa e virada de meia-noite', () => {
+  assert.equal(entryMinutes({ inicio: '08:00', fim: '12:30', pausaMin: 30 }), 240);
+  assert.equal(entryMinutes({ inicio: '22:00', fim: '01:00' }), 180);
+});
+test('jornada esperada: dia útil 8h, sábado 0, feriado 0', () => {
+  assert.equal(expectedMin('2026-12-01', S), 480);   // terça
+  assert.equal(expectedMin('2026-12-05', S), 0);     // sábado
+  assert.equal(expectedMin('2026-12-25', S), 0);     // Natal
+  assert.equal(expectedMin('2026-12-05', { ...S, turnos: [...S.turnos, { dias: [6], inicio: '09:00', fim: '13:00' }] }), 240);
+  assert.equal(expectedMin('2026-12-04', { ...S, turnos: [{ dias: [5], inicio: '22:00', fim: '02:00' }] }), 240); // vira a noite
+});
+test('Sexta-feira Santa 2026 = 03/04', () => { assert.equal(nationalHolidays(2026).get('2026-04-03'), 'Sexta-feira Santa'); });
+test('resumo do mês: extras diárias, saldo e valor', () => {
+  const es = [
+    { data: '2026-12-01', inicio: '08:00', fim: '12:00' }, { data: '2026-12-01', inicio: '13:00', fim: '19:00' }, // ter 10h -> +2h
+    { data: '2026-12-02', inicio: '08:00', fim: '14:00' },                                                         // qua 6h
+    { data: '2026-12-05', inicio: '09:00', fim: '12:00' },                                                         // sáb 3h extra
+  ];
+  const r0 = monthSummary(es, 2026, 11, S, '2026-12-05');
+  assert.equal(r0.totalMin, 19 * 60); assert.equal(r0.extraMin, 5 * 60);
+  assert.equal(r0.extraUtilMin, 120); assert.equal(r0.extraFolgaMin, 180);
+  assert.equal(r0.esperadoAteHojeMin, 4 * 480); // 1,2,3,4 dez
+  assert.equal(r0.saldoMin, 19 * 60 - 32 * 60);
+  assert.equal(r0.valorExtra, 0); // sem valor extra por padrão
+  const r1 = monthSummary(es, 2026, 11, { ...S, heRemunerada: true, valorHora: 40 }, '2026-12-05');
+  assert.equal(Math.round(r1.valorExtra), 2 * 60 + 3 * 80);
+});
+test('sobreposição', () => {
+  assert.ok(overlaps({ data: '2026-12-01', inicio: '08:00', fim: '12:00' }, { data: '2026-12-01', inicio: '11:00', fim: '13:00' }));
+  assert.ok(!overlaps({ data: '2026-12-01', inicio: '08:00', fim: '12:00' }, { data: '2026-12-01', inicio: '12:00', fim: '13:00' }));
+});
+test('CSV e normalização', () => {
+  const rows = parseCSV('data;inicio;fim\r\n01/12/2026;8h;12:00\r\n');
+  assert.equal(normDate(rows[1][0]), '2026-12-01'); assert.equal(normTime(rows[1][1]), '08:00');
+});
+test('fim igual ao início = 0 (não 24h)', () => { assert.equal(entryMinutes({ inicio: '16:39', fim: '16:39' }), 0); });
+
+import { periodRange, shiftPeriod, rangeSummary, reportCSV } from '../js/calc.js';
+test('períodos e relatório', () => {
+  assert.deepEqual(periodRange('semana', '2026-12-05'), ['2026-11-30', '2026-12-06']);
+  assert.deepEqual(periodRange('mes', '2026-12-05'), ['2026-12-01', '2026-12-31']);
+  assert.deepEqual(periodRange('ano', '2026-12-05'), ['2026-01-01', '2026-12-31']);
+  assert.equal(shiftPeriod('mes', '2026-12-05', 1), '2027-01-01');
+  const es = [{ id: 'a', data: '2026-11-30', inicio: '08:00', fim: '18:00', pausaMin: 60 }, { id: 'b', data: '2026-12-01', inicio: '08:00', fim: '12:00' }];
+  const r = rangeSummary(es, '2026-11-30', '2026-12-06', S, '2026-12-06');
+  assert.equal(r.totalMin, 13 * 60); assert.equal(r.extraMin, 60); assert.deepEqual(Object.keys(r.meses), ['2026-11', '2026-12']);
+  const csv = reportCSV(es, '2026-11-30', '2026-12-06', S);
+  assert.match(csv, /30\/11\/2026;segunda;08:00;18:00;60;;;9:00;9,00/);
+  assert.match(csv, /HORAS POR MÊS/); assert.match(csv, /novembro\/2026;1;9:00;8:00;1:00/);
+  assert.match(csv, /TOTAL DO PERÍODO\r\nDias trabalhados;Horas;Previsto;Extra;Saldo;Horas \(decimal\)\r\n2;13:00;40:00;1:00;-27:00;13,00/);
+});
+
+test('modo só horas extras: todo tempo é extra, separado em úteis e folgas', () => {
+  const es = [{ id: 'a', data: '2026-12-01', inicio: '18:00', fim: '20:00' }, { id: 'b', data: '2026-12-05', inicio: '09:00', fim: '10:30' }];
+  const r = rangeSummary(es, '2026-12-01', '2026-12-31', { ...DEFAULT_SETTINGS, heRemunerada: true, valorHora: 40 }, '2026-12-31');
+  assert.equal(r.extraMin, 210); assert.equal(r.extraUtilMin, 120); assert.equal(r.extraFolgaMin, 90);
+  assert.equal(r.esperadoMin, 0); assert.equal(r.saldoMin, 210);
+  assert.equal(Math.round(r.valorExtra), Math.round(2 * 40 * 1.5 + 1.5 * 40 * 2));
+});

@@ -1,0 +1,156 @@
+// Camada de dados. Dois modos com a mesma interface:
+//  - Nuvem (Firebase Auth + Cloud Firestore): sincroniza entre dispositivos, funciona offline.
+//  - Local (localStorage): usado enquanto o firebase-config.js não estiver preenchido.
+// Estrutura no Firestore:
+//   users/{uid}                 -> { settings }
+//   users/{uid}/registros/{id}  -> { data, inicio, fim, pausaMin, categoriaId, descricao, atualizadoEm }
+
+import { DEFAULT_SETTINGS } from './calc.js';
+
+const SDK = 'https://www.gstatic.com/firebasejs/13.4.0';
+export const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).replace(/[^A-Za-z0-9-]/g, '');
+
+function clean(e) {
+  return {
+    data: e.data, inicio: e.inicio, fim: e.fim,
+    pausaMin: Number(e.pausaMin) || 0,
+    categoriaId: e.categoriaId || '',
+    descricao: e.descricao || '',
+  };
+}
+
+export function createLocalStore() {
+  const K = 'horas-casa:v1';
+  const load = () => {
+    try { return JSON.parse(localStorage.getItem(K)) || { entries: {}, settings: {} }; }
+    catch { return { entries: {}, settings: {} }; }
+  };
+  let db = load();
+  let listener = null;
+  const emit = () => listener?.({
+    entries: Object.entries(db.entries).map(([id, s]) => ({ id, ...s })),
+    settings: { ...DEFAULT_SETTINGS, ...db.settings },
+    ponto: db.ponto || null,
+  });
+  const persist = () => { localStorage.setItem(K, JSON.stringify(db)); emit(); };
+  window.addEventListener('storage', (e) => { if (e.key === K) { db = load(); emit(); } });
+  return {
+    mode: 'local',
+    user: null,
+    subscribe(cb) { listener = cb; emit(); return () => { listener = null; }; },
+    async saveEntry(sh) { const id = sh.id || newId(); db.entries[id] = clean(sh); persist(); return id; },
+    async saveMany(list) { for (const sh of list) db.entries[sh.id || newId()] = clean(sh); persist(); },
+    async deleteEntry(id) { delete db.entries[id]; persist(); },
+    async saveSettings(st) { db.settings = st; persist(); },
+    async savePonto(p) { db.ponto = p; persist(); },
+    exportAll() { return load(); },
+    async clearAll() { db = { entries: {}, settings: {} }; persist(); },
+  };
+}
+
+// Modo "dentro do Claude" (artifact): dados salvos no armazenamento do próprio artifact,
+// numa área privada de quem está usando (data/users/<id>). Abre igual em qualquer aparelho logado no Claude.
+export function createArtifactStore(db, uid) {
+  const col = db.collection('data/users/' + uid);
+  let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null, listener = null, loaded = false;
+  const emit = () => listener?.({ entries, settings, ponto, loaded });
+  const queue = new Map(); // uma escrita por vez por documento
+  const write = (id, fn) => { const prev = queue.get(id) || Promise.resolve();
+    const next = prev.catch(() => {}).then(fn); queue.set(id, next); return next; };
+  const unsub = col.onSnapshot((snap) => {
+    loaded = true; const es = [];
+    let st = {}, pt = null;
+    for (const d of snap.docs) {
+      const v = d.data();
+      if (d.id === 'settings') st = v.settings || {};
+      else if (d.id === 'ponto') pt = v.ponto || null;
+      else if (d.id.startsWith('r-')) es.push({ id: d.id.slice(2), ...v });
+    }
+    entries = es; settings = { ...DEFAULT_SETTINGS, ...st }; ponto = pt; emit();
+  }, (e) => { console.error(e); store.onError?.(e); });
+  const store = {
+    mode: 'claude',
+    user: null,
+    subscribe(cb) { listener = cb; emit(); return unsub; },
+    async saveEntry(e) { const id = e.id || newId(); await write('r-' + id, () => col.doc('r-' + id).set(clean(e))); return id; },
+    async saveMany(list) { for (const e of list) await this.saveEntry(e); },
+    async deleteEntry(id) { await write('r-' + id, () => col.doc('r-' + id).delete()); },
+    async saveSettings(st) { await write('settings', () => col.doc('settings').set({ settings: st })); },
+    async savePonto(p) { await write('ponto', () => col.doc('ponto').set({ ponto: p })); },
+  };
+  return store;
+}
+
+export async function createCloudStore(config, { onAuth }) {
+  const [{ initializeApp }, authMod, fs] = await Promise.all([
+    import(`${SDK}/firebase-app.js`),
+    import(`${SDK}/firebase-auth.js`),
+    import(`${SDK}/firebase-firestore.js`),
+  ]);
+  const app = initializeApp(config);
+  const auth = authMod.getAuth(app);
+  auth.languageCode = 'pt';
+  const db = fs.initializeFirestore(app, {
+    localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+  });
+
+  let uid = null, unsubs = [], listener = null;
+  let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null;
+  const emit = () => listener?.({ entries, settings, ponto });
+
+  const attach = () => {
+    unsubs.forEach((u) => u()); unsubs = [];
+    if (!uid) return;
+    unsubs.push(fs.onSnapshot(fs.doc(db, 'users', uid), (snap) => {
+      settings = { ...DEFAULT_SETTINGS, ...(snap.data()?.settings || {}) };
+      ponto = snap.data()?.ponto || null; emit();
+    }));
+    unsubs.push(fs.onSnapshot(fs.collection(db, 'users', uid, 'registros'), (snap) => {
+      entries = snap.docs.map((d) => ({ id: d.id, ...d.data() })); emit();
+    }));
+  };
+
+  const store = {
+    mode: 'cloud',
+    user: null,
+    subscribe(cb) { listener = cb; emit(); return () => { listener = null; }; },
+    async signIn() {
+      const provider = new authMod.GoogleAuthProvider();
+      try { await authMod.signInWithPopup(auth, provider); }
+      catch (e) {
+        if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
+          await authMod.signInWithRedirect(auth, provider);
+        } else throw e;
+      }
+    },
+    async signOut() { await authMod.signOut(auth); },
+    async saveEntry(sh) {
+      const id = sh.id || newId();
+      await fs.setDoc(fs.doc(db, 'users', uid, 'registros', id), { ...clean(sh), atualizadoEm: fs.serverTimestamp() });
+      return id;
+    },
+    async saveMany(list) {
+      for (let i = 0; i < list.length; i += 400) {
+        const batch = fs.writeBatch(db);
+        for (const sh of list.slice(i, i + 400)) {
+          batch.set(fs.doc(db, 'users', uid, 'registros', sh.id || newId()), { ...clean(sh), atualizadoEm: fs.serverTimestamp() });
+        }
+        await batch.commit();
+      }
+    },
+    async deleteEntry(id) { await fs.deleteDoc(fs.doc(db, 'users', uid, 'registros', id)); },
+    async saveSettings(st) { await fs.setDoc(fs.doc(db, 'users', uid), { settings: st }, { merge: true }); },
+    // Cronômetro em andamento fica na nuvem: começa no celular, para no PC.
+    async savePonto(p) { await fs.setDoc(fs.doc(db, 'users', uid), { ponto: p }, { merge: true }); },
+  };
+
+  authMod.onAuthStateChanged(auth, (u) => {
+    uid = u?.uid || null;
+    store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL } : null;
+    entries = []; settings = { ...DEFAULT_SETTINGS }; ponto = null;
+    attach();
+    onAuth?.(store.user);
+    emit();
+  });
+  return store;
+}

@@ -1,0 +1,561 @@
+import {
+  DEFAULT_SETTINGS, toISO, parseISO, hm2min, fmtH, fmtBRL, holidayName, entryMinutes, expectedMin, expectedDow,
+  turnosDoDia, spanMin, daySummary, overlaps, catById, toCSV, parseCSV, normDate, normTime,
+  periodRange, shiftPeriod, rangeSummary,
+} from './calc.js';
+import { reportPDF } from './pdf.js';
+import { createLocalStore, createCloudStore, createArtifactStore, newId } from './store.js';
+
+/* ---------- Constantes ---------- */
+const I = {
+  left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>',
+  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+  del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9.5 7V4.5h5V7"/></svg>',
+};
+const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const ORDEM = [1, 2, 3, 4, 5, 6, 0];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const CORES = ['#7b4a2b', '#b0532c', '#c08a2e', '#4d7a46', '#2f7f7a', '#3f6b8a', '#5b5f9e', '#8a5a9e', '#a8436b', '#9c7a5b', '#6b6159', '#3d3530'];
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+/* ---------- Estado ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let prefs = {}; try { prefs = JSON.parse(localStorage.getItem('horas-casa:prefs') || '{}'); } catch { /* sem armazenamento */ }
+const savePrefs = () => { try { localStorage.setItem('horas-casa:prefs', JSON.stringify(prefs)); } catch { /* ok */ } };
+
+let store = null;
+let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null };
+let tab = prefs.tab === 'hist' ? 'hist' : 'reg';
+let per = { mode: ['semana', 'mes', 'ano'].includes(prefs.per) ? prefs.per : 'mes', ref: toISO(new Date()) };
+let openId = null, draft = null, q = '', pending = false;
+
+const hojeISO = () => toISO(new Date());
+const nowHM = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const br = (iso) => iso.split('-').reverse().join('/');
+const catName = (id) => catById(data.settings, id)?.nome || '';
+const catColor = (id) => catById(data.settings, id)?.cor || 'var(--muted)';
+const elapsedMs = (p) => Math.max(0, Date.now() - p.inicioTs - (p.pausaMs || 0) - (p.pausadoEm ? Date.now() - p.pausadoEm : 0));
+const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const jornadaTxt = (iso) => holidayName(iso, data.settings) || turnosDoDia(parseISO(iso).getDay(), data.settings).map((t) => `${t.inicio}–${t.fim}`).join(', ') || 'sem expediente';
+const dayLabel = (iso) => { const d = parseISO(iso), h = hojeISO(), ontem = toISO(new Date(Date.now() - 864e5));
+  const base = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return iso === h ? `Hoje, ${base}` : iso === ontem ? `Ontem, ${base}` : cap(base); };
+
+/* ---------- Tema ---------- */
+function aplicarTema() {
+  const t = prefs.tema || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = t;
+  $('meta[name=theme-color]').content = t === 'dark' ? '#2a201a' : '#ffffff';
+  $('#btnTema').innerHTML = t === 'dark' ? I.sun : I.moon;
+  $('#btnTema').title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
+}
+aplicarTema();
+
+/* ---------- Início ---------- */
+async function boot() {
+  if (typeof window.claude?.use === 'function') {
+    try {
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      const uid = db && user ? await user.id() : null;
+      if (db && uid) { store = createArtifactStore(db, uid); store.onError = () => toast('Não foi possível acessar seus dados agora.'); }
+    } catch (e) { console.error(e); }
+    if (!store) store = createLocalStore();
+  } else {
+    let cfg = null;
+    try { cfg = (await import('./firebase-config.js')).firebaseConfig; } catch { /* sem arquivo */ }
+    if (cfg?.apiKey && !prefs.forcarLocal) {
+      try { store = await createCloudStore(cfg, { onAuth: (u) => { if (!u) store.signIn().catch(() => toast('Entre com sua conta Google para sincronizar.')); } }); }
+      catch (e) { console.error(e); store = createLocalStore(); }
+    } else store = createLocalStore();
+  }
+  bindGlobal();
+  store.subscribe((d) => { data = d; renderAll(); });
+  setInterval(tick, 1000);
+}
+
+function busy() { const a = document.activeElement; return a && a.matches('input, select, textarea') && a.closest('.page'); }
+function renderAll() {
+  if (!store) return;
+  if (busy()) { pending = true; return; }
+  pending = false;
+  if (tab === 'reg') renderReg(); else renderHist();
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (pending && !busy()) renderAll(); }, 0));
+
+function setTab(t) {
+  tab = t; prefs.tab = t; savePrefs(); openId = null; draft = null;
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
+  $('#vReg').hidden = t !== 'reg'; $('#vHist').hidden = t !== 'hist';
+  renderAll(); window.scrollTo(0, 0);
+}
+
+/* ---------- Aba Registrar ---------- */
+function renderReg() {
+  const p = data.ponto, cats = data.settings.categorias || [], hoje = hojeISO();
+  const cid = p ? p.categoriaId : prefs.catId || '';
+  const doDia = data.entries.filter((e) => e.data === hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const dataTxt = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#vReg').innerHTML = `
+    ${data.settings.nome ? `<p class="who">${esc(data.settings.nome)}</p>` : ''}<p class="date">${esc(cap(dataTxt))}${store.mode === 'local' ? ' · salvo só neste aparelho' : ''}</p>
+    <div class="clock ${p?.pausadoEm ? 'paused' : ''}" id="clock" aria-live="off">${p ? clock(elapsedMs(p)) : '0:00:00'}</div>
+    <input class="line desc" id="tDesc" placeholder="No que você está trabalhando?" autocomplete="off" aria-label="Descrição" value="${esc(p ? p.descricao || '' : prefs.desc || '')}">
+    <div class="acts" id="tCats" role="group" aria-label="Atividade">${actChips(cid)}</div>
+    <div class="actions">
+      ${p ? `<button class="ghost" id="tPause">${p.pausadoEm ? 'Continuar' : 'Pausar'}</button>` : ''}
+      <button class="go ${p ? 'stop' : ''}" id="tGo">${p ? 'Parar e salvar' : 'Iniciar cronômetro'}</button>
+    </div>
+    <div class="manual"><button class="addbig" id="add">${PLUS}<span><b>Adicionar horário manualmente</b><small>Esqueceu de ligar o cronômetro? Lance o início e o fim aqui.</small></span></button></div>
+    <section class="today">
+      <div class="today-h"><h2>Hoje</h2><span class="tot" id="totHoje"></span></div>
+      <div class="meter" id="meter"></div><div class="meter-l" id="meterL"></div>
+      <div class="rows">${doDia.map(rowHTML).join('')}</div>
+      ${!doDia.length ? '<p class="empty">Nenhum registro hoje ainda.</p>' : ''}
+    </section>`;
+  const desc = $('#tDesc');
+  desc.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!data.ponto) iniciar(); else desc.blur(); } };
+  desc.onchange = async () => { const v = desc.value.trim(); if (data.ponto) await store.savePonto({ ...data.ponto, descricao: v }); else { prefs.desc = v; savePrefs(); } };
+  $('#tCats').onclick = async (e) => {
+    if (e.target.closest('[data-nova]')) return abrirAtv(null, (c) => escolherCat(c.id));
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    const atual = data.ponto ? data.ponto.categoriaId : prefs.catId || '';
+    escolherCat(b.dataset.cat === atual ? '' : b.dataset.cat);
+  };
+  $('#tGo').onclick = () => (data.ponto ? parar() : iniciar());
+  if ($('#tPause')) $('#tPause').onclick = async () => { const q0 = data.ponto;
+    await store.savePonto(q0.pausadoEm ? { ...q0, pausaMs: (q0.pausaMs || 0) + (Date.now() - q0.pausadoEm), pausadoEm: null } : { ...q0, pausadoEm: Date.now() }); };
+  $('#add').onclick = () => abrirNovo(hoje);
+  tick();
+}
+function tick() {
+  const p = data.ponto;
+  document.title = p ? `${clock(elapsedMs(p))} · Minhas Horas` : 'Minhas Horas';
+  if (tab !== 'reg' || !$('#clock')) return;
+  $('#clock').textContent = p ? clock(elapsedMs(p)) : '0:00:00';
+  const hoje = hojeISO(), ds = daySummary(data.entries, hoje, data.settings);
+  const run = p && toISO(new Date(p.inicioTs)) === hoje ? Math.floor(elapsedMs(p) / 60000) : 0;
+  const tot = ds.total + run, esp = ds.esperado, max = Math.max(tot, esp, 1);
+  if (!data.settings.controleJornada) {
+    $('#totHoje').textContent = `${fmtH(tot)} de horas extras`; $('#meter').hidden = true;
+    $('#meterL').innerHTML = `<span>${esc(holidayName(hoje, data.settings) || (ds.folga ? 'Folga' : 'Dia útil'))}</span><span></span>`; return;
+  }
+  $('#meter').hidden = false;
+  $('#totHoje').textContent = `${fmtH(tot)}${esp ? ` de ${fmtH(esp)}` : ''}`;
+  $('#meter').innerHTML = `<i style="width:${(Math.min(tot, esp) / max) * 100}%"></i><i class="x" style="width:${(Math.max(0, tot - esp) / max) * 100}%"></i>`;
+  $('#meterL').innerHTML = `<span>Jornada: ${esc(jornadaTxt(hoje))}</span><span>${tot > esp ? `<span class="xt">+${fmtH(tot - esp)} extra</span>` : esp ? `faltam ${fmtH(esp - tot)}` : ''}</span>`;
+}
+function actChips(sel) {
+  return (data.settings.categorias || []).map((c) => `<button class="act" data-cat="${esc(c.id)}" aria-pressed="${c.id === sel}"><i style="background:${esc(c.cor)}"></i>${esc(c.nome)}</button>`).join('')
+    + `<button class="act nova" data-nova>${PLUS}Nova atividade</button>`;
+}
+async function escolherCat(id) {
+  if (data.ponto) await store.savePonto({ ...data.ponto, categoriaId: id });
+  else { prefs.catId = id; savePrefs(); renderAll(); }
+}
+async function iniciar(desc = $('#tDesc')?.value.trim() || '', catId = prefs.catId || '') {
+  prefs.desc = ''; prefs.catId = catId; savePrefs();
+  await store.savePonto({ inicioTs: Date.now(), pausaMs: 0, pausadoEm: null, categoriaId: catId, descricao: desc });
+  navigator.vibrate?.(15);
+}
+async function parar() {
+  const p = data.ponto; if (!p) return;
+  if (elapsedMs(p) < 60000) { await store.savePonto(null); toast('Menos de 1 minuto: nada foi salvo.', 'Desfazer', () => store.savePonto(p)); return; }
+  const ini = new Date(p.inicioTs), pausaMs = (p.pausaMs || 0) + (p.pausadoEm ? Date.now() - p.pausadoEm : 0);
+  const e = { id: newId(), data: toISO(ini), inicio: nowHM(ini), fim: nowHM(), pausaMin: Math.round(pausaMs / 60000), categoriaId: p.categoriaId, descricao: p.descricao };
+  await store.saveEntry(e); await store.savePonto(null); navigator.vibrate?.(15);
+  toast(`Salvo: ${fmtH(entryMinutes(e))}`, 'Desfazer', async () => { await store.deleteEntry(e.id); await store.savePonto(p); });
+}
+
+/* ---------- Linhas e edição (as duas abas) ---------- */
+function rowHTML(e) {
+  const nm = catName(e.categoriaId), virou = hm2min(e.fim) < hm2min(e.inicio);
+  return `<div class="row" data-id="${esc(e.id)}" tabindex="0" aria-expanded="${openId === e.id}">
+      <span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Sem descrição')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
+      <span class="h">${esc(e.inicio)} – ${esc(e.fim)}${virou ? ' (+1)' : ''}${e.pausaMin ? ` · pausa ${fmtH(e.pausaMin)}` : ''}</span>
+      <span class="m">${fmtH(entryMinutes(e))}</span>
+    </div>${openId === e.id && draft ? editHTML(draft, false) : ''}`;
+}
+function editHTML(d, isNew) {
+  const cats = data.settings.categorias || [];
+  const min = entryMinutes(d), conf = data.entries.filter((x) => x.id !== d.id && d.data && d.inicio && d.fim && overlaps(x, d));
+  return `<div class="edit" data-edit="${isNew ? 'new' : esc(d.id)}">
+    <div class="f w2"><label>Descrição</label><input class="line" data-k="descricao" value="${esc(d.descricao || '')}" placeholder="Ex.: fechamento cliente X"></div>
+    <div class="f w2"><label>Atividade</label><select class="line" data-k="categoriaId"><option value="">Sem atividade</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === d.categoriaId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
+    <div class="f"><label>Data</label><input class="line" type="date" data-k="data" value="${esc(d.data)}"></div>
+    <div class="f"><label>Início</label><input class="line" type="time" data-k="inicio" value="${esc(d.inicio)}"></div>
+    <div class="f"><label>Fim</label><input class="line" type="time" data-k="fim" value="${esc(d.fim)}"></div>
+    <div class="f"><label>Pausa (min)</label><input class="line" type="number" min="0" step="5" inputmode="numeric" data-k="pausaMin" value="${esc(d.pausaMin || 0)}"></div>
+    <div class="ft">
+      <span class="info"><b>${fmtH(min)}</b>${conf.length ? ` · <span class="warn">sobrepõe ${conf.map((c) => `${esc(c.inicio)}–${esc(c.fim)}`).join(', ')}</span>` : ''}${isNew ? '' : ' · salvo automaticamente'}</span>
+      ${isNew ? `<button class="btn" data-x="cancel">Cancelar</button><button class="btn pri" data-x="save">Adicionar</button>`
+        : `<button class="btn dan" data-x="del">Excluir</button><button class="btn" data-x="again">Continuar agora</button><button class="btn pri" data-x="close">Fechar</button>`}
+    </div></div>`;
+}
+const fechar = () => { openId = null; draft = null; renderAll(); };
+async function onListClick(e) {
+  const x = e.target.closest('[data-x]');
+  if (x) {
+    const act = x.dataset.x;
+    if (act === 'cancel' || act === 'close') return fechar();
+    if (act === 'del') { const c = data.entries.find((y) => y.id === draft.id); openId = null; draft = null;
+      await store.deleteEntry(c.id); toast('Registro excluído', 'Desfazer', () => store.saveEntry(c)); return; }
+    if (act === 'again') { const d = draft; openId = null; draft = null; if (data.ponto) await parar(); await iniciar(d.descricao, d.categoriaId); setTab('reg'); return; }
+  }
+  const nd = e.target.closest('[data-novo]'); if (nd) return abrirNovo(nd.dataset.novo);
+  const row = e.target.closest('.row[data-id]');
+  if (row && !e.target.closest('.edit')) {
+    const id = row.dataset.id;
+    if (openId === id) { openId = null; draft = null; } else { openId = id; draft = { ...data.entries.find((y) => y.id === id) }; }
+    renderAll();
+  }
+}
+function bindList(el) {
+  el.addEventListener('click', onListClick);
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.row[data-id]')) e.target.click();
+    if (e.key === 'Escape' && openId) fechar(); });
+  el.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k || !draft || !e.target.closest('.edit')) return;
+    draft[k] = k === 'pausaMin' ? Number(e.target.value) || 0 : e.target.value;
+    const b = e.target.closest('.edit').querySelector('.info b'); if (b) b.textContent = fmtH(entryMinutes(draft)); });
+  el.addEventListener('change', async (e) => {
+    if (!e.target.dataset.k || !draft || openId === 'new' || !e.target.closest('.edit')) return;
+    if (!draft.data || !draft.inicio || !draft.fim || !entryMinutes(draft)) return toast('O fim precisa ser depois do início.');
+    await store.saveEntry(draft);
+  });
+}
+
+/* ---------- Aba Histórico ---------- */
+function perLabel() {
+  const [ini, fim] = periodRange(per.mode, per.ref), a = parseISO(ini), b = parseISO(fim);
+  if (per.mode === 'ano') return String(a.getFullYear());
+  if (per.mode === 'mes') return `${cap(MESES[a.getMonth()])} de ${a.getFullYear()}`;
+  const f = (d) => `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
+  return `${f(a)} – ${f(b)} ${b.getFullYear()}`;
+}
+function renderHist() {
+  const s = data.settings, [ini, fim] = periodRange(per.mode, per.ref), r = rangeSummary(data.entries, ini, fim, s);
+  const ql = q.toLowerCase();
+  const quarta = s.heRemunerada && s.valorHora
+    ? `<div class="stat"><div class="l">Valor das extras</div><div class="v">${fmtBRL(r.valorExtra)}</div><div class="s">${s.pctHE}% úteis · ${s.pctHEFolga}% folgas</div></div>`
+    : `<div class="stat"><div class="l">Dias trabalhados</div><div class="v">${r.diasTrabalhados}</div><div class="s">${r.list.length} registros</div></div>`;
+  let corpo = '';
+  const cj = !!s.controleJornada;
+  if (per.mode === 'ano' && !cj) {
+    corpo = `<table class="months"><thead><tr><th>Mês</th><th>Dias</th><th class="hide-m">Dias úteis</th><th class="hide-m">Folgas</th><th>Horas extras</th></tr></thead><tbody>
+      ${Object.entries(r.meses).map(([mk, m]) => { const mm = Number(mk.slice(5)) - 1, ds = Object.entries(r.dias).filter(([k]) => k.startsWith(mk));
+        const ut = ds.filter(([, d]) => !d.folga).reduce((a, [, d]) => a + d.total, 0);
+        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td>${m.dias}</td><td class="hide-m">${fmtH(ut)}</td><td class="hide-m">${fmtH(m.totalMin - ut)}</td><td class="${m.totalMin ? 'x' : ''}">${m.totalMin ? fmtH(m.totalMin) : '—'}</td></tr>`; }).join('')}
+      </tbody></table>`;
+  } else if (per.mode === 'ano') {
+    corpo = `<table class="months"><thead><tr><th>Mês</th><th class="hide-m">Dias</th><th>Horas</th><th class="hide-m">Previsto</th><th>Extra</th></tr></thead><tbody>
+      ${Object.entries(r.meses).map(([mk, m]) => { const mm = Number(mk.slice(5)) - 1;
+        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td class="hide-m">${m.dias}</td><td>${fmtH(m.totalMin)}</td><td class="hide-m">${fmtH(m.esperadoMin)}</td><td class="${m.extraMin ? 'x' : ''}">${m.extraMin ? '+' + fmtH(m.extraMin) : '—'}</td></tr>`; }).join('')}
+      </tbody></table>`;
+  } else {
+    let list = r.list;
+    if (ql) list = list.filter((e) => (e.descricao || '').toLowerCase().includes(ql) || catName(e.categoriaId).toLowerCase().includes(ql));
+    const byDay = {}; list.forEach((e) => (byDay[e.data] ||= []).push(e));
+    const dias = Object.keys(byDay).sort().reverse();
+    corpo = `<input class="line search" id="q" type="search" placeholder="Buscar descrição ou atividade" value="${esc(q)}">` +
+      (dias.length ? dias.map((iso) => { const d = r.dias[iso] || { total: 0, esperado: expectedMin(iso, s), extra: 0 };
+        const falta = cj && iso < hojeISO() && d.total < d.esperado ? d.esperado - d.total : 0;
+        return `<section class="day"><div class="dh"><span class="n">${esc(dayLabel(iso))}</span><span class="j">${esc(cj ? jornadaTxt(iso) : holidayName(iso, s) || '')}</span>
+          ${cj && d.extra ? `<span class="x">+${fmtH(d.extra)} extra</span>` : ''}${falta ? `<span class="mi">−${fmtH(falta)}</span>` : ''}<span class="tt">${fmtH(d.total)}</span><button class="dadd" data-novo="${iso}" title="Adicionar horário neste dia" aria-label="Adicionar horário neste dia">${PLUS}</button></div>
+          <div class="rows">${byDay[iso].map(rowHTML).join('')}</div></section>`; }).join('')
+      : `<p class="empty">${ql ? 'Nada encontrado nesta busca.' : 'Nenhum registro neste período.'}</p>`);
+  }
+  $('#vHist').innerHTML = `
+    <div class="hbar">
+      <div class="seg" role="group" aria-label="Período">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, l]) => `<button data-mode="${k}" aria-pressed="${per.mode === k}">${l}</button>`).join('')}</div>
+      <div class="nav"><button class="icon" id="prev" aria-label="Anterior">${I.left}</button><span class="lbl">${perLabel()}</span><button class="icon" id="next" aria-label="Próximo">${I.right}</button></div>
+      <div class="hact"><button class="btn" id="addH">${PLUS}Adicionar</button><button class="btn pri" id="exp">Exportar PDF</button></div>
+    </div>
+    <div class="stats">${cj ? `
+      <div class="stat"><div class="l">Trabalhadas</div><div class="v">${fmtH(r.totalMin)}</div><div class="s">de ${fmtH(r.esperadoMin)} previstas</div></div>
+      <div class="stat x"><div class="l">Horas extras</div><div class="v">${fmtH(r.extraMin)}</div><div class="s">${fmtH(r.extraFolgaMin)} em folgas</div></div>
+      <div class="stat ${r.saldoMin < 0 ? 'neg' : 'pos'}"><div class="l">Saldo até hoje</div><div class="v">${r.saldoMin > 0 ? '+' : r.saldoMin < 0 ? '−' : ''}${fmtH(Math.abs(r.saldoMin))}</div><div class="s">trabalhado − previsto</div></div>` : `
+      <div class="stat x"><div class="l">Horas extras</div><div class="v">${fmtH(r.extraMin)}</div><div class="s">${r.list.length} registros</div></div>
+      <div class="stat"><div class="l">Em dias úteis</div><div class="v">${fmtH(r.extraUtilMin)}</div><div class="s">segunda a sexta</div></div>
+      <div class="stat"><div class="l">Em folgas e feriados</div><div class="v">${fmtH(r.extraFolgaMin)}</div><div class="s">fins de semana e feriados</div></div>`}
+      ${quarta}
+    </div>
+    ${porAtividade(r)}
+    ${corpo}`;
+  $('#vHist').querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { per.mode = b.dataset.mode; prefs.per = per.mode; savePrefs(); fechar(); });
+  $('#prev').onclick = () => { per.ref = shiftPeriod(per.mode, per.ref, -1); fechar(); };
+  $('#next').onclick = () => { per.ref = shiftPeriod(per.mode, per.ref, 1); fechar(); };
+  $('#exp').onclick = exportar;
+  $('#addH').onclick = () => { const [a, b] = periodRange(per.mode, per.ref), h = hojeISO(); abrirNovo(h >= a && h <= b ? h : a); };
+  $('#vHist').querySelectorAll('tr[data-m]').forEach((tr) => tr.onclick = () => { per = { mode: 'mes', ref: tr.dataset.m + '-01' }; prefs.per = 'mes'; savePrefs(); renderHist(); });
+  const qi = $('#q'); if (qi) qi.oninput = () => { q = qi.value; const pos = qi.selectionStart; renderHist(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+function porAtividade(r) {
+  if (!r.list.length) return '';
+  const pa = {}; for (const e of r.list) { const k = e.categoriaId || ''; pa[k] = (pa[k] || 0) + entryMinutes(e); }
+  const max = Math.max(...Object.values(pa));
+  return `<div class="pa"><div class="pa-h">Por atividade</div>${Object.entries(pa).sort((a, b) => b[1] - a[1]).map(([k, m]) =>
+    `<div class="pa-r"><span class="pa-n"><i style="background:${esc(catColor(k))}"></i>${esc(catName(k) || 'Sem atividade')}</span><span class="pa-b"><i style="width:${(m / max) * 100}%;background:${esc(catColor(k))}"></i></span><span class="pa-v">${fmtH(m)}</span><span class="pa-p">${Math.round((m / (r.totalMin || 1)) * 100)}%</span></div>`).join('')}</div>`;
+}
+function exportar() {
+  const [ini, fim] = periodRange(per.mode, per.ref);
+  const quem = (data.settings.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const nome = (quem ? quem + '-' : '') + (per.mode === 'ano' ? `relatorio-horas-${ini.slice(0, 4)}` : per.mode === 'mes' ? `relatorio-horas-${ini.slice(0, 7)}` : `relatorio-horas-semana-${ini}`);
+  download(`${nome}.pdf`, reportPDF(data.entries, ini, fim, data.settings, perLabel()), 'application/pdf');
+}
+
+/* ---------- Pop-up: adicionar horário ---------- */
+let nv = null;
+function abrirNovo(iso = hojeISO()) {
+  const ts = turnosDoDia(parseISO(iso).getDay(), data.settings);
+  const ult = data.entries.filter((e) => e.data === iso).sort((a, b) => b.fim.localeCompare(a.fim))[0];
+  const inicio = ult?.fim || ts[0]?.inicio || '08:00';
+  const fim = iso === hojeISO() && nowHM() > inicio ? nowHM() : ts.find((t) => t.fim > inicio)?.fim || '17:00';
+  nv = { id: newId(), data: iso, inicio, fim, pausaMin: 0, categoriaId: prefs.catId || '', descricao: '' };
+  drawNovo(); const d = $('#dlgNovo'); if (!d.open) d.showModal();
+}
+function nvInfo() {
+  const min = entryMinutes(nv), conf = data.entries.filter((x) => nv.data && nv.inicio && nv.fim && overlaps(x, nv));
+  return `<b>${min ? fmtH(min) : '0h00'}</b> trabalhadas${hm2min(nv.fim) < hm2min(nv.inicio) ? ' (termina no dia seguinte)' : ''}${conf.length ? `<br><span class="warn">Atenção: coincide com ${conf.map((c) => `${esc(c.inicio)}–${esc(c.fim)}`).join(', ')}</span>` : ''}`;
+}
+function drawNovo() {
+  const h = hojeISO(), ontem = toISO(new Date(Date.now() - 864e5));
+  $('#dlgNovo').innerHTML = `
+    <div class="dlg-h"><h2 id="nvTit">Adicionar horário</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
+    <div class="dlg-b nv">
+      <div class="step"><span>1</span>Qual dia?</div>
+      <div class="chips"><button class="chip" data-dia="${h}" aria-pressed="${nv.data === h}">Hoje</button><button class="chip" data-dia="${ontem}" aria-pressed="${nv.data === ontem}">Ontem</button>
+        <input class="line dia" type="date" data-n="data" value="${esc(nv.data)}" aria-label="Outro dia"></div>
+      <div class="step"><span>2</span>Que horas?</div>
+      <div class="times">
+        <div class="f"><label for="nvIni">Começou</label><input class="line big" id="nvIni" type="time" data-n="inicio" value="${esc(nv.inicio)}"></div>
+        <div class="f"><label for="nvFim">Terminou</label><input class="line big" id="nvFim" type="time" data-n="fim" value="${esc(nv.fim)}"></div>
+        <div class="f"><label for="nvPau">Pausa (min)</label><input class="line big" id="nvPau" type="number" min="0" step="5" inputmode="numeric" data-n="pausaMin" value="${esc(nv.pausaMin || 0)}"></div>
+      </div>
+      <p class="nvinfo" id="nvInfo">${nvInfo()}</p>
+      <div class="step"><span>3</span>O que foi feito?</div>
+      <div class="acts" id="nvCats">${actChips(nv.categoriaId)}</div>
+      <input class="line" data-n="descricao" value="${esc(nv.descricao)}" placeholder="Descrição (opcional), ex.: fechamento cliente X" style="margin-top:10px">
+    </div>
+    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">Adicionar horário</button></div>`;
+}
+function bindNovo() {
+  const d = $('#dlgNovo');
+  d.addEventListener('click', async (e) => {
+    if (e.target === d || e.target.closest('[data-close]')) return d.close();
+    const dia = e.target.closest('[data-dia]'); if (dia) { nv.data = dia.dataset.dia; return drawNovo(); }
+    if (e.target.closest('[data-nova]')) return abrirAtv(null, (c) => { nv.categoriaId = c.id; drawNovo(); });
+    const c = e.target.closest('[data-cat]'); if (c) { nv.categoriaId = nv.categoriaId === c.dataset.cat ? '' : c.dataset.cat; return drawNovo(); }
+    if (e.target.closest('#nvSalvar')) {
+      if (!nv.data || !nv.inicio || !nv.fim || !entryMinutes(nv)) return toast('Informe quando começou e quando terminou.');
+      const s = nv; await store.saveEntry(s); d.close();
+      toast(`Adicionado: ${fmtH(entryMinutes(s))}${s.data !== hojeISO() ? ` em ${br(s.data)}` : ''}`, 'Desfazer', () => store.deleteEntry(s.id));
+    }
+  });
+  d.addEventListener('input', (e) => { const k = e.target.dataset.n; if (!k) return;
+    nv[k] = k === 'pausaMin' ? Number(e.target.value) || 0 : e.target.value;
+    if (k === 'data') d.querySelectorAll('[data-dia]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.dia === nv.data));
+    $('#nvInfo').innerHTML = nvInfo(); });
+  d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('#nvSalvar').click(); } });
+}
+
+/* ---------- Pop-up: criar / editar atividade ---------- */
+let atv = null, atvCb = null;
+function abrirAtv(id, cb) {
+  const c = id ? catById(data.settings, id) : null;
+  atv = c ? { ...c } : { id: null, nome: '', cor: CORES[(data.settings.categorias || []).length % CORES.length] }; atvCb = cb || null;
+  drawAtv(); const d = $('#dlgAtv'); if (!d.open) d.showModal(); $('#atNome').focus();
+}
+function drawAtv() {
+  const uso = atv.id ? data.entries.filter((e) => e.categoriaId === atv.id) : [];
+  $('#dlgAtv').innerHTML = `
+    <div class="dlg-h"><h2 id="atTit">${atv.id ? 'Editar atividade' : 'Nova atividade'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
+    <div class="dlg-b">
+      <div class="f"><label for="atNome">Nome da atividade ou cliente</label><input class="line big" id="atNome" value="${esc(atv.nome)}" placeholder="Ex.: Folha de pagamento, Cliente Silva"></div>
+      <label class="lbl2">Cor</label>
+      <div class="pal">${CORES.map((c) => `<button class="sw" data-cor="${c}" style="background:${c}" aria-label="Cor ${c}" aria-pressed="${c === atv.cor}"></button>`).join('')}</div>
+      <p class="note">Prévia: <span class="act" style="pointer-events:none"><i style="background:${esc(atv.cor)}"></i><span id="atPrev">${esc(atv.nome || 'Nova atividade')}</span></span>${atv.id ? ` · usada em ${uso.length} registro${uso.length === 1 ? '' : 's'}` : ''}</p>
+    </div>
+    <div class="dlg-f">${atv.id ? '<button class="btn dan" id="atDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" data-close>Cancelar</button><button class="btn pri" id="atSalvar">${atv.id ? 'Salvar' : 'Criar atividade'}</button></div>`;
+}
+function bindAtv() {
+  const d = $('#dlgAtv');
+  d.addEventListener('click', async (e) => {
+    if (e.target === d || e.target.closest('[data-close]')) return d.close();
+    const sw = e.target.closest('[data-cor]'); if (sw) { atv.nome = $('#atNome').value; atv.cor = sw.dataset.cor; drawAtv(); return; }
+    if (e.target.closest('#atDel')) {
+      const antes = data.settings; await store.saveSettings({ ...antes, categorias: antes.categorias.filter((c) => c.id !== atv.id) }); d.close();
+      if ($('#dlgAjustes').open) drawAjustes();
+      toast('Atividade excluída', 'Desfazer', async () => { await store.saveSettings(antes); if ($('#dlgAjustes').open) drawAjustes(); }); return;
+    }
+    if (e.target.closest('#atSalvar')) salvarAtv();
+  });
+  d.addEventListener('input', (e) => { if (e.target.id === 'atNome') $('#atPrev').textContent = e.target.value || 'Nova atividade'; });
+  d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'atNome') { e.preventDefault(); salvarAtv(); } });
+  async function salvarAtv() {
+    const nome = $('#atNome').value.trim(); if (!nome) { $('#atNome').focus(); return toast('Dê um nome para a atividade.'); }
+    const cats = data.settings.categorias || [];
+    if (cats.some((c) => c.id !== atv.id && c.nome.toLowerCase() === nome.toLowerCase())) return toast('Já existe uma atividade com esse nome.');
+    let c;
+    if (atv.id) { c = { ...atv, nome }; await store.saveSettings({ ...data.settings, categorias: cats.map((x) => (x.id === c.id ? c : x)) }); }
+    else { c = { id: newId(), nome, cor: atv.cor }; await store.saveSettings({ ...data.settings, categorias: [...cats, c] }); }
+    const editou = !!atv.id; d.close(); if ($('#dlgAjustes').open) drawAjustes();
+    toast(editou ? 'Atividade atualizada' : `Atividade "${nome}" criada`); atvCb?.(c);
+  }
+}
+
+/* ---------- Pop-up de ajustes ---------- */
+let aj = null, ajTab = 'horario';
+function abrirAjustes(sec = data.settings.nome ? 'horario' : 'perfil') {
+  const s = data.settings;
+  aj = { turnos: (s.turnos || []).map((t) => ({ ...t, dias: [...(t.dias || [])] })), nome: s.nome || '', heRemunerada: !!s.heRemunerada, controleJornada: !!s.controleJornada, valorHora: s.valorHora || '',
+    pctHE: s.pctHE, pctHEFolga: s.pctHEFolga, fer: (s.feriadosExtras || []).map(br).join('\n') };
+  ajTab = sec; drawAjustes();
+  const d = $('#dlgAjustes'); if (!d.open) d.showModal();
+}
+function drawAjustes() {
+  const s = data.settings, T = [['perfil', 'Perfil'], ['horario', 'Jornada'], ['extra', 'Hora extra'], ['atividades', 'Atividades'], ['dados', 'Dados']];
+  let corpo = '';
+  if (ajTab === 'perfil') {
+    corpo = `<div class="f"><label for="ajNome">Nome de quem faz as horas</label><input class="line big" id="ajNome" data-a="nome" value="${esc(aj.nome)}" placeholder="Ex.: Ana Souza" autocomplete="name"></div>
+      <p class="note">Aparece no topo da tela de registro e no cabeçalho do relatório em PDF.</p>`;
+  } else if (ajTab === 'horario') {
+    const tmp = { ...s, turnos: aj.turnos }, sem = ORDEM.map((d) => [d, expectedDow(d, tmp)]).filter(([, m]) => m);
+    const sw = `<button class="swt" id="swJor" role="switch" aria-checked="${aj.controleJornada}"><span class="swt-t"><b>Registrar também a jornada regular</b>
+        <small>${aj.controleJornada ? 'Ligado: o app mostra horas previstas, saldo e calcula como extra só o que passar da jornada.' : 'Desligado: só horas adicionais. Todo tempo registrado conta como hora extra.'}</small></span><span class="swt-k" aria-hidden="true"></span></button>`;
+    corpo = !aj.controleJornada ? `${sw}<p class="note" style="margin-top:14px">Sábados, domingos e feriados entram como hora extra em folga; os demais dias, como hora extra em dia útil.</p>` : `${sw}<p class="note" style="margin-top:14px">Monte os períodos de trabalho e marque os dias de cada um. O que passar do previsto no dia vira hora extra.</p>
+      ${aj.turnos.map((t, i) => `<div class="per" data-i="${i}"><div class="dys">${ORDEM.map((d) => `<button class="dy" data-d="${d}" aria-pressed="${t.dias.includes(d)}">${SEMANA[d]}</button>`).join('')}</div>
+        <input class="line" type="time" data-k="inicio" value="${esc(t.inicio)}" aria-label="Início"> até <input class="line" type="time" data-k="fim" value="${esc(t.fim)}" aria-label="Fim">
+        <button class="icon" data-del aria-label="Remover período">${I.del}</button></div>`).join('') || '<p class="note">Nenhum período: todo tempo contará como extra.</p>'}
+      <div class="chips"><button class="chip" data-pre="add">+ Período</button><button class="chip" data-pre="8">Seg–Sex, 8h</button><button class="chip" data-pre="6">Seg–Sex, 6h</button><button class="chip" data-pre="sab">+ Sábado manhã</button></div>
+      <p class="note">${sem.length ? `<b>${fmtH(sem.reduce((a, [, m]) => a + m, 0))} por semana</b> · ${sem.map(([d, m]) => `${SEMANA[d]} ${fmtH(m)}`).join(' · ')}` : ''}</p>`;
+  } else if (ajTab === 'extra') {
+    corpo = `<h3>Hora extra gera valor extra?</h3>
+      <div class="seg" id="rem"><button data-v="0" aria-pressed="${!aj.heRemunerada}">Não, só tempo</button><button data-v="1" aria-pressed="${aj.heRemunerada}">Sim, calcular valor</button></div>
+      <div class="grid2" ${aj.heRemunerada ? '' : 'hidden'}>
+        <div class="f full"><label>Valor da hora normal (R$)</label><input class="line" data-a="valorHora" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(aj.valorHora)}"></div>
+        <div class="f"><label>Adicional em dias úteis (%)</label><input class="line" data-a="pctHE" type="number" min="0" value="${esc(aj.pctHE)}"></div>
+        <div class="f"><label>Adicional em folgas e feriados (%)</label><input class="line" data-a="pctHEFolga" type="number" min="0" value="${esc(aj.pctHEFolga)}"></div>
+      </div>
+      <h3>Feriados locais</h3>
+      <textarea class="line" data-a="fer" rows="3" style="width:100%" placeholder="Um por linha, ex.: 08/09/2026">${esc(aj.fer)}</textarea>
+      <p class="note">Feriados nacionais e Sexta-feira Santa já estão incluídos. Em feriados, todo tempo é extra.</p>`;
+  } else if (ajTab === 'atividades') {
+    const cats = s.categorias || [], tot = {};
+    for (const e of data.entries) if (e.categoriaId) { const t = (tot[e.categoriaId] ||= { m: 0, n: 0 }); t.m += entryMinutes(e); t.n++; }
+    corpo = `<p class="note" style="margin-top:0">Separe as horas por atividade ou cliente. Use as setas para pôr as mais usadas no topo; essa ordem aparece na tela de registro.</p>
+      <div class="catl">${cats.map((c, i) => `<div class="catr" data-cat="${esc(c.id)}"><i class="dot" style="background:${esc(c.cor)}"></i>
+        <span class="cn"><b>${esc(c.nome)}</b><small>${tot[c.id] ? `${fmtH(tot[c.id].m)} em ${tot[c.id].n} registro${tot[c.id].n === 1 ? '' : 's'}` : 'ainda sem registros'}</small></span>
+        <button class="icon" data-mv="-1" ${i ? '' : 'disabled'} aria-label="Subir">${I.up}</button><button class="icon" data-mv="1" ${i < cats.length - 1 ? '' : 'disabled'} aria-label="Descer">${I.down}</button>
+        <button class="btn" data-edcat>Editar</button></div>`).join('') || '<p class="empty">Nenhuma atividade ainda.</p>'}</div>
+      <button class="addbig sm" data-nova>${PLUS}<span><b>Nova atividade</b><small>Ex.: um cliente, um tipo de serviço ou uma rotina</small></span></button>`;
+  } else {
+    corpo = `<p class="note" style="margin-top:0">${store.mode === 'claude' ? 'Seus dados ficam salvos na sua conta do Claude; só você vê.' : store.mode === 'cloud' ? 'Dados sincronizados com sua conta.' : 'Dados salvos só neste navegador. Exporte de vez em quando como backup.'}</p>
+      <div class="chips"><label class="chip" style="cursor:pointer">Importar planilha (CSV)<input type="file" accept=".csv,text/csv" id="imp" hidden></label>
+        <button class="chip" id="expAll">Backup de todos os registros (CSV)</button>${store.mode === 'cloud' ? '<button class="chip" id="sair">Sair da conta</button>' : ''}</div>
+      <p class="note">O relatório em PDF (por semana, mês ou ano) fica no botão <b>Exportar PDF</b> da aba Histórico.</p>`;
+  }
+  const temRascunho = ajTab === 'perfil' || ajTab === 'horario' || ajTab === 'extra';
+  $('#dlgAjustes').innerHTML = `
+    <div class="dlg-h"><h2 id="ajTit">Ajustes</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
+    <div class="dlg-tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" data-t="${k}" aria-selected="${ajTab === k}">${l}</button>`).join('')}</div>
+    <div class="dlg-b">${corpo}</div>
+    <div class="dlg-f">${temRascunho ? '<button class="btn" data-close>Cancelar</button><button class="btn pri" id="ajSalvar">Salvar</button>' : '<button class="btn pri" data-close>Concluir</button>'}</div>`;
+}
+function bindAjustes() {
+  const d = $('#dlgAjustes');
+  d.addEventListener('click', async (e) => {
+    if (e.target === d) return d.close();
+    if (e.target.closest('[data-close]')) return d.close();
+    const t = e.target.closest('[data-t]'); if (t) { ajTab = t.dataset.t; return drawAjustes(); }
+    const pr = e.target.closest('[data-i]');
+    if (pr && e.target.closest('[data-del]')) { aj.turnos.splice(+pr.dataset.i, 1); return drawAjustes(); }
+    const dy = e.target.closest('[data-d]');
+    if (pr && dy) { const tt = aj.turnos[+pr.dataset.i], n = +dy.dataset.d; tt.dias = tt.dias.includes(n) ? tt.dias.filter((x) => x !== n) : [...tt.dias, n]; return drawAjustes(); }
+    const pre = e.target.closest('[data-pre]');
+    if (pre) { const u = [1, 2, 3, 4, 5], k = pre.dataset.pre;
+      if (k === 'add') { const l = aj.turnos.at(-1); aj.turnos.push({ dias: l ? [...l.dias] : u, inicio: l?.fim || '08:00', fim: '18:00' }); }
+      else if (k === '8') aj.turnos = [{ dias: [...u], inicio: '08:00', fim: '12:00' }, { dias: [...u], inicio: '13:00', fim: '17:00' }];
+      else if (k === '6') aj.turnos = [{ dias: [...u], inicio: '08:00', fim: '14:00' }];
+      else aj.turnos.push({ dias: [6], inicio: '08:00', fim: '12:00' });
+      return drawAjustes(); }
+    if (e.target.closest('#swJor')) { aj.controleJornada = !aj.controleJornada; return drawAjustes(); }
+    const rb = e.target.closest('#rem [data-v]'); if (rb) { aj.heRemunerada = rb.dataset.v === '1'; return drawAjustes(); }
+    if (e.target.closest('[data-nova]')) return abrirAtv(null);
+    const ec = e.target.closest('[data-edcat]'); if (ec) return abrirAtv(ec.closest('[data-cat]').dataset.cat);
+    const mv = e.target.closest('[data-mv]');
+    if (mv) { const id = mv.closest('[data-cat]').dataset.cat, cats = [...data.settings.categorias], i = cats.findIndex((c) => c.id === id), j = i + Number(mv.dataset.mv);
+      if (j < 0 || j >= cats.length) return; [cats[i], cats[j]] = [cats[j], cats[i]];
+      await store.saveSettings({ ...data.settings, categorias: cats }); drawAjustes(); return; }
+    if (e.target.closest('#expAll')) return download('horas-todos-os-registros.csv', toCSV([...data.entries].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)), data.settings));
+    if (e.target.closest('#sair')) return store.signOut();
+    if (e.target.closest('#ajSalvar')) {
+      await store.saveSettings({ ...data.settings, turnos: aj.turnos.filter((x) => x.inicio && x.fim && x.dias.length && spanMin(x.inicio, x.fim) > 0),
+        nome: String(aj.nome || '').trim(), controleJornada: aj.controleJornada, heRemunerada: aj.heRemunerada, valorHora: Number(aj.valorHora) || 0, pctHE: Number(aj.pctHE) || 0, pctHEFolga: Number(aj.pctHEFolga) || 0,
+        feriadosExtras: String(aj.fer).split(/[\n,;]+/).map(normDate).filter(Boolean) });
+      d.close(); toast('Ajustes salvos');
+    }
+  });
+  d.addEventListener('input', (e) => { const a = e.target.dataset.a; if (a) aj[a] = e.target.value; });
+  d.addEventListener('change', async (e) => {
+    const pr = e.target.closest('[data-i]');
+    if (pr && e.target.dataset.k) { aj.turnos[+pr.dataset.i][e.target.dataset.k] = e.target.value; return drawAjustes(); }
+    if (e.target.id === 'imp') importCSV(e.target.files[0]);
+  });
+  d.addEventListener('close', () => renderAll());
+}
+
+async function importCSV(file) {
+  if (!file) return;
+  const rows = parseCSV(await file.text()); if (!rows.length) return toast('Arquivo vazio');
+  const head = rows[0].map((h) => h.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''));
+  const col = (...n) => head.findIndex((h) => n.some((x) => h.startsWith(x)));
+  const ix = { data: col('data', 'dia'), ini: col('inicio', 'entrada'), fim: col('fim', 'saida', 'termino'), pausa: col('pausa', 'intervalo'), cat: col('atividade', 'cliente', 'categoria'), desc: col('descricao', 'obs') };
+  if (ix.data < 0 || ix.ini < 0 || ix.fim < 0) return toast('A planilha precisa das colunas data, inicio e fim');
+  const antes = data.settings, cats = [...(antes.categorias || [])];
+  const catId = (nome) => { nome = (nome || '').trim(); if (!nome) return '';
+    let c = cats.find((x) => x.nome.toLowerCase() === nome.toLowerCase());
+    if (!c) { c = { id: newId(), nome, cor: CORES[cats.length % CORES.length] }; cats.push(c); } return c.id; };
+  const list = []; let ruins = 0;
+  for (const r of rows.slice(1)) {
+    const d = normDate(r[ix.data]), i = normTime(r[ix.ini]), f = normTime(r[ix.fim]);
+    if (!d || !i || !f) { ruins++; continue; }
+    list.push({ id: newId(), data: d, inicio: i, fim: f, pausaMin: ix.pausa >= 0 ? Number(r[ix.pausa]) || 0 : 0, categoriaId: ix.cat >= 0 ? catId(r[ix.cat]) : '', descricao: ix.desc >= 0 ? r[ix.desc] : '' });
+  }
+  if (!list.length) return toast('Nenhuma linha válida encontrada');
+  if (cats.length !== (antes.categorias || []).length) await store.saveSettings({ ...antes, categorias: cats });
+  await store.saveMany(list);
+  toast(`${list.length} registros importados${ruins ? ` (${ruins} linhas ignoradas)` : ''}`, 'Desfazer', async () => { for (const e of list) await store.deleteEntry(e.id); });
+}
+
+/* ---------- Ligações gerais ---------- */
+function bindGlobal() {
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
+  $('#btnTema').onclick = () => { prefs.tema = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; savePrefs(); aplicarTema(); };
+  $('#btnAjustes').onclick = () => abrirAjustes();
+  bindList($('#vReg')); bindList($('#vHist')); bindAjustes(); bindNovo(); bindAtv();
+  ['#dlgNovo', '#dlgAtv'].forEach((k) => $(k).addEventListener('close', () => { if (!$('#dlgAjustes').open) renderAll(); }));
+  setTab(tab);
+}
+
+let toastT;
+function toast(msg, label, action) {
+  const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
+  if (label) t.querySelector('button').onclick = () => { t.classList.remove('show'); action(); };
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 7000 : 2600);
+}
+async function download(name, content, type = 'text/csv;charset=utf-8') {
+  const blob = typeof content === 'string' ? new Blob(['\ufeff' + content], { type }) : new Blob([content], { type });
+  if (typeof window.claude?.use === 'function') {
+    const dl = await window.claude.use('downloads').catch(() => null);
+    if (dl) { try { await dl.save({ filename: name, data: blob }); } catch { toast('Download não concluído'); } return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+boot();
