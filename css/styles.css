@@ -323,3 +323,16 @@ button:disabled { opacity: .55; cursor: progress; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Conta na barra de cima */
+.conta { display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); background: none; border-radius: 999px; padding: 3px 12px 3px 3px; margin-right: 4px; max-width: 240px; color: var(--ink); text-align: left; animation: entra .4s cubic-bezier(.2,.8,.2,1) both; }
+.conta:hover { border-color: var(--muted); background: var(--soft); }
+.conta img, .conta .av { width: 30px; height: 30px; border-radius: 50%; flex: none; object-fit: cover; }
+.conta .av { display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #fff); font-size: 15px; font-weight: 600; }
+.conta .cn { display: grid; min-width: 0; line-height: 1.15; }
+.conta .cn b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conta .cn small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 5px; }
+.conta .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok, #2e7d4f); flex: none; box-shadow: 0 0 0 0 var(--ok, #2e7d4f); animation: vivo 2.6s ease-out infinite; }
+@keyframes vivo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok, #2e7d4f) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+.conta:not(:has(img, .av)) { padding-left: 12px; }
+@media (max-width: 640px) { .conta .cn { display: none; } .conta { padding: 3px; } .conta:not(:has(img, .av)) .cn { display: grid; } .conta:not(:has(img, .av)) { padding: 3px 12px; } }

@@ -75,7 +75,7 @@ async function boot() {
     temNuvem = !!cfg?.apiKey;
     if (cfg?.apiKey && !prefs.forcarLocal) {
       temNuvem = true;
-      try { store = await createCloudStore(cfg, { onAuth: (u) => { conta = u; entrada = true; if (store) renderAll(); } }); }
+      try { store = await createCloudStore(cfg, { onAuth: (u) => { conta = u; entrada = true; if (u) { document.activeElement?.blur?.(); pending = false; } if (store) renderAll(); } }); }
       catch (e) { console.error(e); store = createLocalStore(); }
     } else store = createLocalStore();
   }
@@ -89,7 +89,9 @@ function renderAll() {
   if (!store) return;
   const login = store.mode === 'cloud' && !conta;
   document.querySelector('.tabs').hidden = login;
+  renderConta();
   if (login) { renderLogin(); return; }
+  $('#vReg').hidden = tab !== 'reg'; $('#vHist').hidden = tab !== 'hist';
   if (busy()) { pending = true; return; }
   pending = false;
   if (tab === 'reg') renderReg(); else renderHist();
@@ -127,6 +129,23 @@ function animar() {
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pending && !busy()) renderAll(); }, 0));
 
+// Quem está usando, na barra de cima. Clique abre Ajustes › Dados (conta, sair).
+function renderConta() {
+  const b = $('#btnConta'); if (!b) return;
+  if (store.mode === 'cloud' && conta) {
+    const nome = data?.settings?.nome || conta.nome || conta.apelido || (conta.email || '').split('@')[0] || 'Conta';
+    const sub = conta.apelido ? `apelido ${conta.apelido}` : conta.email || (conta.anonimo ? 'sem conta Google' : '');
+    const ini = nome.trim().charAt(0).toUpperCase() || '?';
+    b.hidden = false; b.title = `${nome}${sub ? ' · ' + sub : ''} — sincronizado`;
+    b.innerHTML = `${conta.foto ? `<img src="${esc(conta.foto)}" alt="" referrerpolicy="no-referrer">` : `<span class="av">${esc(ini)}</span>`}
+      <span class="cn"><b>${esc(nome)}</b><small><i class="dot"></i>${esc(sub || 'sincronizado')}</small></span>`;
+    b.onclick = () => abrirAjustes('dados');
+  } else if (temNuvem && store.mode === 'local') {
+    b.hidden = false; b.title = 'Dados só neste aparelho. Clique para entrar e sincronizar.';
+    b.innerHTML = '<span class="cn"><b>Entrar</b><small>só neste aparelho</small></span>';
+    b.onclick = () => { prefs.forcarLocal = false; savePrefs(); location.reload(); };
+  } else { b.hidden = true; b.innerHTML = ''; }
+}
 function renderLogin() {
   $('#vHist').hidden = true; $('#vReg').hidden = false;
   $('#vReg').innerHTML = conta === undefined ? '<p class="empty" style="text-align:center">Carregando…</p>' : `
@@ -144,7 +163,15 @@ function renderLogin() {
       <button class="add" id="semConta">Usar sem sincronizar (só neste aparelho)</button>
     </div>`;
   if (conta === undefined) return;
-  $('#entrar').onclick = () => store.signIn().then(() => { if (conta) toastOk(`Login feito${conta.email ? ' como ' + conta.email : ''}. Seus registros estão sincronizados.`); }).catch((e) => { console.error(e); toast('Não foi possível entrar. Tente de novo.'); });
+  $('#entrar').onclick = () => store.signIn().then(() => { if (conta) toastOk(`Login feito${conta.email ? ' como ' + conta.email : ''}. Seus registros estão sincronizados.`); }).catch((e) => {
+    console.error(e);
+    if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return toast('A janela do Google foi fechada antes de terminar.');
+    toast({
+      'auth/unauthorized-domain': 'Este endereço não está autorizado no Firebase (Domínios autorizados).',
+      'auth/operation-not-allowed': 'O login com Google está desligado no Firebase.',
+      'auth/network-request-failed': 'Sem conexão com o Google. Verifique a internet.',
+    }[e.code] || `Não foi possível entrar (${e.code || e.message}).`);
+  });
   $('#fApelido').onsubmit = (ev) => {
     ev.preventDefault();
     const criar = ev.submitter?.dataset.acao === 'criar';
