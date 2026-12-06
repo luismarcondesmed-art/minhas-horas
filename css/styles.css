@@ -271,3 +271,9 @@ h3:first-child { margin-top: 0; }
 .mig { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: 15px; }
 .mig span { flex: 1; min-width: 200px; }
 .login .note { display: block; margin-top: 8px; color: var(--muted); font-size: 14px; }
+.login .ou { display: flex; align-items: center; gap: 12px; margin: 26px 0 14px; color: var(--muted); font-size: 14px; }
+.login .ou::before, .login .ou::after { content: ''; flex: 1; border-top: 1px solid var(--line, rgba(127,127,127,.25)); }
+.login .apl { display: grid; gap: 10px; text-align: left; }
+.login .apl input { font: inherit; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: transparent; color: inherit; }
+.login .apl-b { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.login .apl-b .add { margin-top: 0; }

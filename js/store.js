@@ -81,6 +81,12 @@ export function createArtifactStore(db, uid) {
   return store;
 }
 
+export const APELIDO_DOM = 'apelido.minhas-horas.app';
+export function slugApelido(a) {
+  return String(a || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+    .replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+|[._-]+$/g, '');
+}
+
 export async function createCloudStore(config, { onAuth }) {
   const [{ initializeApp }, authMod, fs] = await Promise.all([
     import(`${SDK}/firebase-app.js`),
@@ -125,6 +131,12 @@ export async function createCloudStore(config, { onAuth }) {
       }
     },
     async signInAnon() { await authMod.signInAnonymously(auth); },
+    // Apelido + senha: vira um e-mail interno (não existe caixa de correio).
+    async signInApelido(apelido, senha, criar) {
+      const email = `${slugApelido(apelido)}@${APELIDO_DOM}`;
+      if (criar) await authMod.createUserWithEmailAndPassword(auth, email, senha);
+      else await authMod.signInWithEmailAndPassword(auth, email, senha);
+    },
     // Conta sem Google vira conta Google mantendo os mesmos dados.
     async linkGoogle() {
       await authMod.linkWithPopup(auth.currentUser, new authMod.GoogleAuthProvider());
@@ -156,7 +168,7 @@ export async function createCloudStore(config, { onAuth }) {
 
   authMod.onAuthStateChanged(auth, (u) => {
     uid = u?.uid || null;
-    store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL, anonimo: u.isAnonymous } : null;
+    store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL, anonimo: u.isAnonymous, apelido: u.email?.endsWith('@' + APELIDO_DOM) ? u.email.split('@')[0] : null } : null;
     entries = []; settings = { ...DEFAULT_SETTINGS }; ponto = null;
     attach();
     onAuth?.(store.user);

@@ -4,7 +4,7 @@ import {
   periodRange, shiftPeriod, rangeSummary,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
-import { createLocalStore, createCloudStore, createArtifactStore, newId } from './store.js';
+import { createLocalStore, createCloudStore, createArtifactStore, newId, slugApelido } from './store.js';
 
 /* ---------- Constantes ---------- */
 const I = {
@@ -100,15 +100,37 @@ function renderLogin() {
   $('#vReg').innerHTML = conta === undefined ? '<p class="empty" style="text-align:center">Carregando…</p>' : `
     <div class="login">
       <h1>Minhas Horas</h1>
-      <p>Entre com sua conta Google para ver e registrar as mesmas horas no computador e no celular.</p>
+      <p>Entre para ver e registrar as mesmas horas no computador e no celular.</p>
       <button class="go" id="entrar">Entrar com Google</button>
-      <button class="add" id="anon">Entrar sem conta Google</button>
-      <small class="note">Sem conta Google os dados ficam guardados na nuvem, mas só aparecem neste navegador. Dá para ligar a conta Google depois em Ajustes › Dados.</small>
+      <div class="ou"><span>ou com um apelido</span></div>
+      <form id="fApelido" class="apl" autocomplete="on">
+        <input id="apNome" name="username" placeholder="Apelido" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <input id="apSenha" name="password" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" minlength="6" required>
+        <div class="apl-b"><button class="go" type="submit" data-acao="entrar">Entrar</button><button class="add" type="submit" data-acao="criar">Criar apelido</button></div>
+        <small class="note">Use o mesmo apelido e senha em qualquer aparelho, inclusive no PC da empresa, sem conta Google.</small>
+      </form>
       <button class="add" id="semConta">Usar sem sincronizar (só neste aparelho)</button>
     </div>`;
   if (conta === undefined) return;
   $('#entrar').onclick = () => store.signIn().catch((e) => { console.error(e); toast('Não foi possível entrar. Tente de novo.'); });
-  $('#anon').onclick = () => store.signInAnon().catch((e) => { console.error(e); toast('Não foi possível entrar. Tente de novo.'); });
+  $('#fApelido').onsubmit = (ev) => {
+    ev.preventDefault();
+    const criar = ev.submitter?.dataset.acao === 'criar';
+    const apelido = $('#apNome').value, senha = $('#apSenha').value;
+    if (!slugApelido(apelido)) return toast('Escolha um apelido com letras ou números.');
+    store.signInApelido(apelido, senha, criar).catch((e) => {
+      console.error(e);
+      toast({
+        'auth/email-already-in-use': 'Esse apelido já existe. Use "Entrar" com a senha dele, ou escolha outro.',
+        'auth/invalid-credential': 'Apelido ou senha não conferem. Se é a primeira vez, use "Criar apelido".',
+        'auth/wrong-password': 'Senha errada.',
+        'auth/user-not-found': 'Apelido não encontrado. Use "Criar apelido".',
+        'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+        'auth/operation-not-allowed': 'O login por apelido ainda não foi ativado no Firebase.',
+        'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos.',
+      }[e.code] || 'Não foi possível entrar. Tente de novo.');
+    });
+  };
   $('#semConta').onclick = () => { prefs.forcarLocal = true; savePrefs(); location.reload(); };
 }
 function dadosLocais() {
@@ -496,7 +518,7 @@ function drawAjustes() {
         <button class="btn" data-edcat>Editar</button></div>`).join('') || '<p class="empty">Nenhuma atividade ainda.</p>'}</div>
       <button class="addbig sm" data-nova>${PLUS}<span><b>Nova atividade</b><small>Ex.: um cliente, um tipo de serviço ou uma rotina</small></span></button>`;
   } else {
-    corpo = `<p class="note" style="margin-top:0">${store.mode === 'claude' ? 'Seus dados ficam salvos na sua conta do Claude; só você vê.' : store.mode === 'cloud' ? (conta?.anonimo ? 'Entrou sem conta Google: os dados ficam na nuvem, mas só aparecem neste navegador. Ligue uma conta Google para ver os mesmos dados em outros aparelhos.' : `Sincronizado com a conta <b>${esc(conta?.email || '')}</b>: os mesmos dados em todos os aparelhos em que você entrar.`) : temNuvem ? 'Sincronização desligada neste aparelho: dados salvos só neste navegador.' : 'Dados salvos só neste navegador. Exporte de vez em quando como backup.'}</p>
+    corpo = `<p class="note" style="margin-top:0">${store.mode === 'claude' ? 'Seus dados ficam salvos na sua conta do Claude; só você vê.' : store.mode === 'cloud' ? (conta?.apelido ? `Sincronizado com o apelido <b>${esc(conta.apelido)}</b>: entre com ele e a senha em qualquer aparelho.` : conta?.anonimo ? 'Entrou sem conta Google: os dados ficam na nuvem, mas só aparecem neste navegador. Ligue uma conta Google para ver os mesmos dados em outros aparelhos.' : `Sincronizado com a conta <b>${esc(conta?.email || '')}</b>: os mesmos dados em todos os aparelhos em que você entrar.`) : temNuvem ? 'Sincronização desligada neste aparelho: dados salvos só neste navegador.' : 'Dados salvos só neste navegador. Exporte de vez em quando como backup.'}</p>
       <div class="chips"><label class="chip" style="cursor:pointer">Importar planilha (CSV)<input type="file" accept=".csv,text/csv" id="imp" hidden></label>
         <button class="chip" id="expAll">Backup de todos os registros (CSV)</button>${store.mode === 'cloud' && conta?.anonimo ? '<button class="chip" id="ligarGoogle">Ligar conta Google</button>' : ''}${store.mode === 'cloud' ? '<button class="chip" id="sair">Sair da conta</button>' : ''}${temNuvem && store.mode === 'local' ? '<button class="chip" id="ligarSync">Ligar sincronização</button>' : ''}</div>
       <p class="note">O relatório em PDF (por semana, mês ou ano) fica no botão <b>Exportar PDF</b> da aba Histórico.</p>`;
