@@ -277,3 +277,49 @@ h3:first-child { margin-top: 0; }
 .login .apl input { font: inherit; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: transparent; color: inherit; }
 .login .apl-b { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .login .apl-b .add { margin-top: 0; }
+
+/* ---------- Animações e resposta ao toque ---------- */
+button, .row, .act, .chip, .seg button, .tabs button, .addbig, .go, input, select {
+  transition: background-color .18s, color .18s, border-color .18s, box-shadow .18s, transform .12s ease-out, opacity .18s; }
+button:not(:disabled):active, .addbig:active, .row:active { transform: scale(.97); }
+.row:active { transform: scale(.995); }
+button:disabled { opacity: .55; cursor: progress; }
+.go:not(:disabled):hover { box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--ink) 60%, transparent); transform: translateY(-1px); }
+.go.stop { animation: pulso 2.4s ease-in-out infinite; }
+@keyframes pulso { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--extra) 45%, transparent); } 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--extra) 0%, transparent); } }
+.tabs button { position: relative; border-bottom-color: transparent !important; }
+.tabs button::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ink); transform: scaleX(0); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.tabs button[aria-selected="true"]::after { transform: scaleX(1); }
+.meter i { transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.swt-k { transition: background-color .2s; }
+.act[aria-pressed="true"] { animation: escolhido .25s ease-out; }
+@keyframes escolhido { 50% { transform: scale(1.07); } }
+
+/* Entrada da tela: blocos sobem um após o outro */
+.enter > *, .enter .rows > .row, .enter .stats > .stat, .enter .day { animation: entra .45s cubic-bezier(.2,.8,.2,1) both; }
+.enter > *:nth-child(2) { animation-delay: .04s; } .enter > *:nth-child(3) { animation-delay: .08s; }
+.enter > *:nth-child(4) { animation-delay: .12s; } .enter > *:nth-child(n+5) { animation-delay: .16s; }
+.enter .stats > .stat:nth-child(2) { animation-delay: .06s; } .enter .stats > .stat:nth-child(3) { animation-delay: .12s; } .enter .stats > .stat:nth-child(4) { animation-delay: .18s; }
+.enter .rows > .row:nth-child(2) { animation-delay: .05s; } .enter .rows > .row:nth-child(3) { animation-delay: .1s; } .enter .rows > .row:nth-child(n+4) { animation-delay: .14s; }
+@keyframes entra { from { opacity: 0; transform: translateY(12px); } }
+.login { animation: entra .5s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Registro recém-salvo pisca suavemente */
+.row.novo { animation: novo 1.8s ease-out; }
+@keyframes novo { 0% { background: color-mix(in srgb, var(--accent) 22%, transparent); transform: translateX(-6px); } 15% { transform: none; } 100% { background: transparent; } }
+
+/* Pop-ups: fundo esmaece, janela sobe com mola */
+.dlg[open] { animation: dlgIn .28s cubic-bezier(.2,.9,.3,1.15); }
+.dlg[open]::backdrop { animation: fundo .25s ease-out; }
+@keyframes dlgIn { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+@keyframes fundo { from { opacity: 0; } }
+
+/* Aviso de sucesso */
+.toast { transition: opacity .25s, transform .35s cubic-bezier(.2,.9,.3,1.2); }
+.toast.ok { background: var(--ok, #2e7d4f); color: #fff; padding-left: 14px; gap: 10px; }
+.toast.ok svg { flex: none; animation: check .4s .1s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes check { from { transform: scale(0) rotate(-30deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

@@ -35,7 +35,8 @@ let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null };
 let tab = prefs.tab === 'hist' ? 'hist' : 'reg';
 let per = { mode: ['semana', 'mes', 'ano'].includes(prefs.per) ? prefs.per : 'mes', ref: toISO(new Date()) };
 let openId = null, draft = null, q = '', pending = false;
-let temNuvem = false, conta; // conta: undefined = verificando, null = não entrou
+let temNuvem = false, conta;
+let entrada = true, novoId = null; // animação de entrada da tela; destaque do registro recém-salvo // conta: undefined = verificando, null = não entrou
 
 const hojeISO = () => toISO(new Date());
 const nowHM = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -74,7 +75,7 @@ async function boot() {
     temNuvem = !!cfg?.apiKey;
     if (cfg?.apiKey && !prefs.forcarLocal) {
       temNuvem = true;
-      try { store = await createCloudStore(cfg, { onAuth: (u) => { conta = u; if (store) renderAll(); } }); }
+      try { store = await createCloudStore(cfg, { onAuth: (u) => { conta = u; entrada = true; if (store) renderAll(); } }); }
       catch (e) { console.error(e); store = createLocalStore(); }
     } else store = createLocalStore();
   }
@@ -92,6 +93,37 @@ function renderAll() {
   if (busy()) { pending = true; return; }
   pending = false;
   if (tab === 'reg') renderReg(); else renderHist();
+  animar();
+}
+const ultimoValor = {};
+// Totais em "12h30" sobem/descem até o valor novo.
+function contar(v, doZero) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  v.querySelectorAll('.stat .v').forEach((el) => {
+    const m = el.textContent.trim().match(/^([+\u2212-]?)(\d+)h(\d\d)$/); if (!m) return;
+    const key = (el.previousElementSibling?.textContent || '') + per.mode, alvo = +m[2] * 60 + +m[3];
+    const de = doZero ? 0 : (ultimoValor[key] ?? alvo); ultimoValor[key] = alvo;
+    if (de === alvo) return;
+    const t0 = performance.now(), dur = 650, fmt = (x) => `${m[1]}${Math.floor(x / 60)}h${String(x % 60).padStart(2, '0')}`;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(Math.round(de + (alvo - de) * e)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+function animar() {
+  const v = tab === 'reg' ? $('#vReg') : $('#vHist');
+  contar(v, entrada);
+  if (entrada) { entrada = false; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); setTimeout(() => v.classList.remove('enter'), 900); }
+  if (novoId) {
+    // O destaque sobrevive a re-renderizações: continua de onde parou.
+    if (typeof novoId === 'string') novoId = { id: novoId, t0: 0 };
+    const r = v.querySelector(`.row[data-id="${CSS.escape(novoId.id)}"]`);
+    if (r) {
+      if (!novoId.t0) { novoId.t0 = performance.now(); r.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
+      const passou = performance.now() - novoId.t0;
+      if (passou > 1800) novoId = null; else { r.style.animationDelay = `-${Math.round(passou)}ms`; r.classList.add('novo'); }
+    }
+  }
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pending && !busy()) renderAll(); }, 0));
 
@@ -112,13 +144,17 @@ function renderLogin() {
       <button class="add" id="semConta">Usar sem sincronizar (só neste aparelho)</button>
     </div>`;
   if (conta === undefined) return;
-  $('#entrar').onclick = () => store.signIn().catch((e) => { console.error(e); toast('Não foi possível entrar. Tente de novo.'); });
+  $('#entrar').onclick = () => store.signIn().then(() => { if (conta) toastOk(`Login feito${conta.email ? ' como ' + conta.email : ''}. Seus registros estão sincronizados.`); }).catch((e) => { console.error(e); toast('Não foi possível entrar. Tente de novo.'); });
   $('#fApelido').onsubmit = (ev) => {
     ev.preventDefault();
     const criar = ev.submitter?.dataset.acao === 'criar';
     const apelido = $('#apNome').value, senha = $('#apSenha').value;
     if (!slugApelido(apelido)) return toast('Escolha um apelido com letras ou números.');
-    store.signInApelido(apelido, senha, criar).catch((e) => {
+    const btns = document.querySelectorAll('#fApelido button'); btns.forEach((b) => (b.disabled = true));
+    store.signInApelido(apelido, senha, criar).then(() => {
+      const ap = slugApelido(apelido);
+      toastOk(criar ? `Conta criada! Apelido "${ap}". Use o mesmo apelido e senha nos outros aparelhos.` : `Login feito como "${ap}". Seus registros estão sincronizados.`);
+    }).finally(() => btns.forEach((b) => (b.disabled = false))).catch((e) => {
       console.error(e);
       toast({
         'auth/email-already-in-use': 'Esse apelido já existe. Use "Entrar" com a senha dele, ou escolha outro.',
@@ -153,7 +189,7 @@ async function migrar() {
   prefs.migrado = true; savePrefs(); toast(`${lista.length} registros enviados para a sua conta`);
 }
 function setTab(t) {
-  tab = t; prefs.tab = t; savePrefs(); openId = null; draft = null;
+  tab = t; prefs.tab = t; savePrefs(); openId = null; draft = null; entrada = true;
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
   $('#vReg').hidden = t !== 'reg'; $('#vHist').hidden = t !== 'hist';
   renderAll(); window.scrollTo(0, 0);
@@ -232,7 +268,7 @@ async function parar() {
   if (elapsedMs(p) < 60000) { await store.savePonto(null); toast('Menos de 1 minuto: nada foi salvo.', 'Desfazer', () => store.savePonto(p)); return; }
   const ini = new Date(p.inicioTs), pausaMs = (p.pausaMs || 0) + (p.pausadoEm ? Date.now() - p.pausadoEm : 0);
   const e = { id: newId(), data: toISO(ini), inicio: nowHM(ini), fim: nowHM(), pausaMin: Math.round(pausaMs / 60000), categoriaId: p.categoriaId, descricao: p.descricao };
-  await store.saveEntry(e); await store.savePonto(null); navigator.vibrate?.(15);
+  novoId = e.id; await store.saveEntry(e); await store.savePonto(null); navigator.vibrate?.(15);
   toast(`Salvo: ${fmtH(entryMinutes(e))}`, 'Desfazer', async () => { await store.deleteEntry(e.id); await store.savePonto(p); });
 }
 
@@ -350,9 +386,9 @@ function renderHist() {
     </div>
     ${porAtividade(r)}
     ${corpo}`;
-  $('#vHist').querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { per.mode = b.dataset.mode; prefs.per = per.mode; savePrefs(); fechar(); });
-  $('#prev').onclick = () => { per.ref = shiftPeriod(per.mode, per.ref, -1); fechar(); };
-  $('#next').onclick = () => { per.ref = shiftPeriod(per.mode, per.ref, 1); fechar(); };
+  $('#vHist').querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { entrada = true; per.mode = b.dataset.mode; prefs.per = per.mode; savePrefs(); fechar(); });
+  $('#prev').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, -1); fechar(); };
+  $('#next').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, 1); fechar(); };
   $('#exp').onclick = exportar;
   $('#addH').onclick = () => { const [a, b] = periodRange(per.mode, per.ref), h = hojeISO(); abrirNovo(h >= a && h <= b ? h : a); };
   $('#vHist').querySelectorAll('tr[data-m]').forEach((tr) => tr.onclick = () => { per = { mode: 'mes', ref: tr.dataset.m + '-01' }; prefs.per = 'mes'; savePrefs(); renderHist(); });
@@ -416,7 +452,7 @@ function bindNovo() {
     const c = e.target.closest('[data-cat]'); if (c) { nv.categoriaId = nv.categoriaId === c.dataset.cat ? '' : c.dataset.cat; return drawNovo(); }
     if (e.target.closest('#nvSalvar')) {
       if (!nv.data || !nv.inicio || !nv.fim || !entryMinutes(nv)) return toast('Informe quando começou e quando terminou.');
-      const s = nv; await store.saveEntry(s); d.close();
+      const s = nv; novoId = s.id; await store.saveEntry(s); d.close();
       toast(`Adicionado: ${fmtH(entryMinutes(s))}${s.data !== hojeISO() ? ` em ${br(s.data)}` : ''}`, 'Desfazer', () => store.deleteEntry(s.id));
     }
   });
@@ -616,8 +652,13 @@ function bindGlobal() {
 }
 
 let toastT;
+function toastOk(msg) {
+  toast(msg); const t = $('#toast'); t.classList.add('ok');
+  t.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".18"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 5000);
+}
 function toast(msg, label, action) {
-  const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
+  const t = $('#toast'); t.classList.remove('ok'); t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
   if (label) t.querySelector('button').onclick = () => { t.classList.remove('show'); action(); };
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 7000 : 2600);
 }
