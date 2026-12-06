@@ -35,6 +35,7 @@ let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null };
 let tab = prefs.tab === 'hist' ? 'hist' : 'reg';
 let per = { mode: ['semana', 'mes', 'ano'].includes(prefs.per) ? prefs.per : 'mes', ref: toISO(new Date()) };
 let openId = null, draft = null, q = '', pending = false;
+let temNuvem = false, conta; // conta: undefined = verificando, null = não entrou
 
 const hojeISO = () => toISO(new Date());
 const nowHM = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -70,8 +71,10 @@ async function boot() {
   } else {
     let cfg = null;
     try { cfg = (await import('./firebase-config.js')).firebaseConfig; } catch { /* sem arquivo */ }
+    temNuvem = !!cfg?.apiKey;
     if (cfg?.apiKey && !prefs.forcarLocal) {
-      try { store = await createCloudStore(cfg, { onAuth: (u) => { if (!u) store.signIn().catch(() => toast('Entre com sua conta Google para sincronizar.')); } }); }
+      temNuvem = true;
+      try { store = await createCloudStore(cfg, { onAuth: (u) => { conta = u; if (store) renderAll(); } }); }
       catch (e) { console.error(e); store = createLocalStore(); }
     } else store = createLocalStore();
   }
@@ -83,12 +86,50 @@ async function boot() {
 function busy() { const a = document.activeElement; return a && a.matches('input, select, textarea') && a.closest('.page'); }
 function renderAll() {
   if (!store) return;
+  const login = store.mode === 'cloud' && !conta;
+  document.querySelector('.tabs').hidden = login;
+  if (login) { renderLogin(); return; }
   if (busy()) { pending = true; return; }
   pending = false;
   if (tab === 'reg') renderReg(); else renderHist();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pending && !busy()) renderAll(); }, 0));
 
+function renderLogin() {
+  $('#vHist').hidden = true; $('#vReg').hidden = false;
+  $('#vReg').innerHTML = conta === undefined ? '<p class="empty" style="text-align:center">Carregando…</p>' : `
+    <div class="login">
+      <h1>Minhas Horas</h1>
+      <p>Entre com sua conta Google para ver e registrar as mesmas horas no computador e no celular.</p>
+      <button class="go" id="entrar">Entrar com Google</button>
+      <button class="add" id="anon">Entrar sem conta Google</button>
+      <small class="note">Sem conta Google os dados ficam guardados na nuvem, mas só aparecem neste navegador. Dá para ligar a conta Google depois em Ajustes › Dados.</small>
+      <button class="add" id="semConta">Usar sem sincronizar (só neste aparelho)</button>
+    </div>`;
+  if (conta === undefined) return;
+  $('#entrar').onclick = () => store.signIn().catch((e) => { console.error(e); toast('Não foi possível entrar. Tente de novo.'); });
+  $('#anon').onclick = () => store.signInAnon().catch((e) => { console.error(e); toast('Não foi possível entrar. Tente de novo.'); });
+  $('#semConta').onclick = () => { prefs.forcarLocal = true; savePrefs(); location.reload(); };
+}
+function dadosLocais() {
+  try { const d = JSON.parse(localStorage.getItem('horas-casa:v1') || 'null'); return d && Object.keys(d.entries || {}).length ? d : null; } catch { return null; }
+}
+function avisoMigrar() {
+  if (store.mode !== 'cloud' || prefs.migrado) return '';
+  const d = dadosLocais(); if (!d) return '';
+  return `<div class="mig"><span>Há <b>${Object.keys(d.entries).length} registros</b> salvos só neste aparelho. Enviar para a sua conta?</span>
+    <button class="btn pri" id="migSim">Enviar</button><button class="btn" id="migNao">Agora não</button></div>`;
+}
+async function migrar() {
+  const d = dadosLocais(); if (!d) return;
+  const lista = Object.entries(d.entries).map(([id, e]) => ({ id, ...e }));
+  const ids = new Set(data.entries.map((e) => e.id));
+  await store.saveMany(lista.filter((e) => !ids.has(e.id)));
+  const ls = d.settings || {}, cs = data.settings;
+  const cats = [...(cs.categorias || [])]; for (const c of ls.categorias || []) if (!cats.some((x) => x.id === c.id)) cats.push(c);
+  await store.saveSettings({ ...ls, ...cs, nome: cs.nome || ls.nome || '', categorias: cats });
+  prefs.migrado = true; savePrefs(); toast(`${lista.length} registros enviados para a sua conta`);
+}
 function setTab(t) {
   tab = t; prefs.tab = t; savePrefs(); openId = null; draft = null;
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
@@ -102,7 +143,7 @@ function renderReg() {
   const cid = p ? p.categoriaId : prefs.catId || '';
   const doDia = data.entries.filter((e) => e.data === hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
   const dataTxt = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#vReg').innerHTML = `
+  $('#vReg').innerHTML = `${avisoMigrar()}
     ${data.settings.nome ? `<p class="who">${esc(data.settings.nome)}</p>` : ''}<p class="date">${esc(cap(dataTxt))}${store.mode === 'local' ? ' · salvo só neste aparelho' : ''}</p>
     <div class="clock ${p?.pausadoEm ? 'paused' : ''}" id="clock" aria-live="off">${p ? clock(elapsedMs(p)) : '0:00:00'}</div>
     <input class="line desc" id="tDesc" placeholder="No que você está trabalhando?" autocomplete="off" aria-label="Descrição" value="${esc(p ? p.descricao || '' : prefs.desc || '')}">
@@ -131,6 +172,7 @@ function renderReg() {
   if ($('#tPause')) $('#tPause').onclick = async () => { const q0 = data.ponto;
     await store.savePonto(q0.pausadoEm ? { ...q0, pausaMs: (q0.pausaMs || 0) + (Date.now() - q0.pausadoEm), pausadoEm: null } : { ...q0, pausadoEm: Date.now() }); };
   $('#add').onclick = () => abrirNovo(hoje);
+  if ($('#migSim')) { $('#migSim').onclick = migrar; $('#migNao').onclick = () => { prefs.migrado = true; savePrefs(); renderAll(); }; }
   tick();
 }
 function tick() {
@@ -454,9 +496,9 @@ function drawAjustes() {
         <button class="btn" data-edcat>Editar</button></div>`).join('') || '<p class="empty">Nenhuma atividade ainda.</p>'}</div>
       <button class="addbig sm" data-nova>${PLUS}<span><b>Nova atividade</b><small>Ex.: um cliente, um tipo de serviço ou uma rotina</small></span></button>`;
   } else {
-    corpo = `<p class="note" style="margin-top:0">${store.mode === 'claude' ? 'Seus dados ficam salvos na sua conta do Claude; só você vê.' : store.mode === 'cloud' ? 'Dados sincronizados com sua conta.' : 'Dados salvos só neste navegador. Exporte de vez em quando como backup.'}</p>
+    corpo = `<p class="note" style="margin-top:0">${store.mode === 'claude' ? 'Seus dados ficam salvos na sua conta do Claude; só você vê.' : store.mode === 'cloud' ? (conta?.anonimo ? 'Entrou sem conta Google: os dados ficam na nuvem, mas só aparecem neste navegador. Ligue uma conta Google para ver os mesmos dados em outros aparelhos.' : `Sincronizado com a conta <b>${esc(conta?.email || '')}</b>: os mesmos dados em todos os aparelhos em que você entrar.`) : temNuvem ? 'Sincronização desligada neste aparelho: dados salvos só neste navegador.' : 'Dados salvos só neste navegador. Exporte de vez em quando como backup.'}</p>
       <div class="chips"><label class="chip" style="cursor:pointer">Importar planilha (CSV)<input type="file" accept=".csv,text/csv" id="imp" hidden></label>
-        <button class="chip" id="expAll">Backup de todos os registros (CSV)</button>${store.mode === 'cloud' ? '<button class="chip" id="sair">Sair da conta</button>' : ''}</div>
+        <button class="chip" id="expAll">Backup de todos os registros (CSV)</button>${store.mode === 'cloud' && conta?.anonimo ? '<button class="chip" id="ligarGoogle">Ligar conta Google</button>' : ''}${store.mode === 'cloud' ? '<button class="chip" id="sair">Sair da conta</button>' : ''}${temNuvem && store.mode === 'local' ? '<button class="chip" id="ligarSync">Ligar sincronização</button>' : ''}</div>
       <p class="note">O relatório em PDF (por semana, mês ou ano) fica no botão <b>Exportar PDF</b> da aba Histórico.</p>`;
   }
   const temRascunho = ajTab === 'perfil' || ajTab === 'horario' || ajTab === 'extra';
@@ -492,7 +534,16 @@ function bindAjustes() {
       if (j < 0 || j >= cats.length) return; [cats[i], cats[j]] = [cats[j], cats[i]];
       await store.saveSettings({ ...data.settings, categorias: cats }); drawAjustes(); return; }
     if (e.target.closest('#expAll')) return download('horas-todos-os-registros.csv', toCSV([...data.entries].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)), data.settings));
-    if (e.target.closest('#sair')) return store.signOut();
+    if (e.target.closest('#sair')) {
+      const b = e.target.closest('#sair');
+      if (conta?.anonimo && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Sair mesmo? Sem conta Google os dados se perdem'; return; }
+      d.close(); return store.signOut();
+    }
+    if (e.target.closest('#ligarGoogle')) {
+      return store.linkGoogle().then(() => { toast('Conta Google ligada. Os dados agora aparecem em todos os aparelhos.'); renderAll(); })
+        .catch((er) => { console.error(er); toast(er.code === 'auth/credential-already-in-use' ? 'Essa conta Google já tem dados no Minhas Horas. Exporte o backup daqui, saia e entre com ela.' : 'Não foi possível ligar a conta.'); });
+    }
+    if (e.target.closest('#ligarSync')) { prefs.forcarLocal = false; savePrefs(); return location.reload(); }
     if (e.target.closest('#ajSalvar')) {
       await store.saveSettings({ ...data.settings, turnos: aj.turnos.filter((x) => x.inicio && x.fim && x.dias.length && spanMin(x.inicio, x.fim) > 0),
         nome: String(aj.nome || '').trim(), controleJornada: aj.controleJornada, heRemunerada: aj.heRemunerada, valorHora: Number(aj.valorHora) || 0, pctHE: Number(aj.pctHE) || 0, pctHEFolga: Number(aj.pctHEFolga) || 0,

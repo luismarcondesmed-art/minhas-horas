@@ -91,6 +91,7 @@ export async function createCloudStore(config, { onAuth }) {
   const auth = authMod.getAuth(app);
   auth.languageCode = 'pt';
   const db = fs.initializeFirestore(app, {
+    ignoreUndefinedProperties: true,
     localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
   });
 
@@ -123,6 +124,15 @@ export async function createCloudStore(config, { onAuth }) {
         } else throw e;
       }
     },
+    async signInAnon() { await authMod.signInAnonymously(auth); },
+    // Conta sem Google vira conta Google mantendo os mesmos dados.
+    async linkGoogle() {
+      await authMod.linkWithPopup(auth.currentUser, new authMod.GoogleAuthProvider());
+      await auth.currentUser.reload();
+      const u = auth.currentUser;
+      store.user = { nome: u.displayName, email: u.email || u.providerData[0]?.email, foto: u.photoURL, anonimo: false };
+      onAuth?.(store.user);
+    },
     async signOut() { await authMod.signOut(auth); },
     async saveEntry(sh) {
       const id = sh.id || newId();
@@ -146,7 +156,7 @@ export async function createCloudStore(config, { onAuth }) {
 
   authMod.onAuthStateChanged(auth, (u) => {
     uid = u?.uid || null;
-    store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL } : null;
+    store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL, anonimo: u.isAnonymous } : null;
     entries = []; settings = { ...DEFAULT_SETTINGS }; ponto = null;
     attach();
     onAuth?.(store.user);
