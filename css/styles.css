@@ -397,3 +397,19 @@ button:disabled { opacity: .55; cursor: progress; }
 .sw.esp.frajola { background: linear-gradient(135deg, #2b2624 0 50%, #fbfaf7 50% 100%); }
 .sw.esp.preto { background: radial-gradient(circle at 36% 42%, #d8d33c 0 9%, transparent 10%), radial-gradient(circle at 64% 42%, #d8d33c 0 9%, transparent 10%), #1c1817; }
 .petaj .pal { grid-template-columns: repeat(auto-fill, 38px); max-width: none; gap: 9px; }
+/* Passarinho */
+.pet-asa { transform-box: fill-box; }
+.pet-asa-e { transform-origin: 100% 20%; } .pet-asa-d { transform-origin: 0% 20%; }
+.pet-svg[data-tipo="passaro"] .pet-asa { animation: petAsaCalma 3.2s ease-in-out infinite; }
+.pet.voando .pet-asa-e { animation: petBateE .16s ease-in-out infinite alternate; }
+.pet.voando .pet-asa-d { animation: petBateD .16s ease-in-out infinite alternate; }
+.pet.voando .pet-tudo { animation: none; }
+.pet.voando[data-dir] .pet-svg { transform: rotate(0); }
+.pet.voando[data-dir="esq"] .pet-svg { transform: rotate(-8deg); }
+.pet.voando[data-dir="dir"] .pet-svg { transform: rotate(8deg); }
+.feliz .pet-svg[data-tipo="passaro"] .pet-asa-e { animation: petBateE .12s ease-in-out 6 alternate; }
+.feliz .pet-svg[data-tipo="passaro"] .pet-asa-d { animation: petBateD .12s ease-in-out 6 alternate; }
+@keyframes petAsaCalma { 0%, 90%, 100% { transform: rotate(0); } 95% { transform: rotate(-8deg); } }
+@keyframes petBateE { from { transform: rotate(25deg); } to { transform: rotate(-40deg); } }
+@keyframes petBateD { from { transform: rotate(-25deg); } to { transform: rotate(40deg); } }
+.pettipos { grid-template-columns: repeat(5, 1fr); }

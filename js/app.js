@@ -157,7 +157,7 @@ function renderPet(esconder) {
   if (esconder || !p.ligado) { b.hidden = true; passeio.ligar(false); return; }
   b.hidden = false; passeio.ligar(!!p.andar);
   const chave = p.tipo + p.cor;
-  if (chave !== petChave) { petChave = chave; b.innerHTML = petSVG(p.tipo, p.cor); b.classList.remove('chega'); void b.offsetWidth; b.classList.add('chega'); }
+  if (chave !== petChave) { petChave = chave; b.dataset.voa = p.tipo === 'passaro' ? '1' : ''; passeio.pousar(); b.innerHTML = petSVG(p.tipo, p.cor); b.classList.remove('chega'); void b.offsetWidth; b.classList.add('chega'); }
   const nm = PET_TIPOS.find(([k]) => k === p.tipo)?.[1] || 'Bichinho';
   b.setAttribute('aria-label', `${p.nome || nm}: clique para fazer carinho`); b.title = p.nome || nm;
 }
@@ -584,7 +584,7 @@ function drawAjustes() {
           ${p.tipo === 'gato' ? '<small class="note">As duas primeiras são pelagens de gato: frajola (preto e branco) e gato preto de olhos amarelos.</small>' : ''}</div>
         <div class="f"><label for="petNome">Nome do bichinho</label><input class="line" id="petNome" value="${esc(p.nome)}" placeholder="Ex.: Paçoca" maxlength="24"></div>
         <button class="swt" id="swPet" role="switch" aria-checked="${p.ligado}"><span class="swt-t"><b>Mostrar o bichinho</b><small>Fica no canto da tela.</small></span><span class="swt-k" aria-hidden="true"></span></button>
-        <button class="swt" id="swPetAndar" role="switch" aria-checked="${p.andar}"><span class="swt-t"><b>Passear pela tela</b><small>Anda de um lado para o outro na parte de baixo e para de vez em quando.</small></span><span class="swt-k" aria-hidden="true"></span></button>
+        <button class="swt" id="swPetAndar" role="switch" aria-checked="${p.andar}"><span class="swt-t"><b>Passear pela tela</b><small>${p.tipo === 'passaro' ? 'Voa pela tela e pousa de vez em quando.' : 'Anda de um lado para o outro na parte de baixo e para de vez em quando.'}</small></span><span class="swt-k" aria-hidden="true"></span></button>
         <button class="swt" id="swPetSom" role="switch" aria-checked="${p.som}"><span class="swt-t"><b>Som ao fazer carinho</b><small>Um barulhinho de ${esc((PET_TIPOS.find(([k]) => k === p.tipo) || [, ''])[1].toLowerCase())}.</small></span><span class="swt-k" aria-hidden="true"></span></button>
       </div>`;
   } else if (ajTab === 'horario') {

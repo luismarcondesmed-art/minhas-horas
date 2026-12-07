@@ -2,7 +2,7 @@
 // Nomes globais com prefixo PET_ para não colidir no arquivo único (build-single.py).
 
 export const PET_TIPOS = [
-  ['gato', 'Gato'], ['cachorro', 'Cachorro'], ['coelho', 'Coelho'], ['cavalo', 'Cavalo'],
+  ['gato', 'Gato'], ['cachorro', 'Cachorro'], ['coelho', 'Coelho'], ['cavalo', 'Cavalo'], ['passaro', 'Passarinho'],
 ];
 export const PET_CORES = [
   ['#e8a15b', 'Caramelo'], ['#f4ead8', 'Creme'], ['#fbfbfb', 'Branco'], ['#9aa0a6', 'Cinza'],
@@ -56,6 +56,21 @@ export function petSVG(tipo, cor) {
     rosto = `${olhos(60, 12)}<path d="M57 69 l3 3 l3 -3z" fill="${rosa}" stroke="${linha}" stroke-width="1.2" stroke-linejoin="round"/>
       <path d="M60 72 v3 M60 75 q-4 3 -7 0 M60 75 q4 3 7 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/>
       <rect x="57.5" y="76" width="5" height="4" rx="1" fill="#fff" stroke="${linha}" stroke-width="1"/>`;
+  } else if (tipo === 'passaro') {
+    const bico = '#f3a23a';
+    return `<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="passaro">
+    <g class="pet-tudo">
+      <path class="pet-rabo" d="M60 96 l-12 22 l12 -6 l12 6z" fill="${fundo}" ${st}/>
+      <g class="pet-asa pet-asa-e"><path d="M34 66 q-26 4 -24 26 q14 0 26 -12z" fill="${fundo}" ${st}/></g>
+      <g class="pet-asa pet-asa-d"><path d="M86 66 q26 4 24 26 q-14 0 -26 -12z" fill="${fundo}" ${st}/></g>
+      <ellipse class="pet-corpo" cx="60" cy="70" rx="30" ry="32" fill="${c}" ${st}/>
+      <ellipse cx="60" cy="82" rx="18" ry="17" fill="${claro}"/>
+      <path d="M52 40 q2 -14 8 -10 q4 -10 8 2" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M53 40 q2 -10 7 -7 q4 -7 7 2z" fill="${c}"/>
+      <g class="pet-cabeca">${olhos(60, 12).replace(/cy="(\d+(?:\.\d+)?)" rx="5" ry="3"/g, 'cy="$1" rx="4" ry="2.5"')}
+        <path d="M54 67 l6 9 l6 -9z" fill="${bico}" stroke="${linha}" stroke-width="1.6" stroke-linejoin="round"/></g>
+      <path d="M52 101 v8 m-4 0 h8 M68 101 v8 m-4 0 h8" stroke="${bico}" stroke-width="2.4" stroke-linecap="round"/>
+    </g></svg>`;
   } else if (tipo === 'cavalo') {
     atras = `<path class="pet-rabo" d="M84 92 q18 2 12 26 q-8 -6 -14 -16z" fill="${fundo}" ${st}/>`;
     orelhas = `<g class="pet-orelhas"><path d="M40 30 l2 -18 l12 14z" fill="${c}" ${st}/><path d="M80 30 l-2 -18 l-12 14z" fill="${c}" ${st}/>
@@ -102,6 +117,8 @@ export function petSom(tipo) {
       petVoz(ctx, { t0: t + d, dur: 0.14, freqs: [420, 520, 260], tipo: 'square', filtro: 900, q: 2, vol: 0.14 });
       petVoz(ctx, { t0: t + d, dur: 0.12, freqs: [210, 260, 140], tipo: 'sawtooth', filtro: 600, q: 1.5, vol: 0.12 });
     }
+  } else if (tipo === 'passaro') { // piu-piu
+    [0, 0.16, 0.3].forEach((d, i) => petVoz(ctx, { t0: t + d, dur: 0.1 + (i === 2 ? 0.06 : 0), freqs: [2600 + i * 200, 3600, 2900], tipo: 'sine', filtro: 3200, q: 0.8, vol: 0.11, vib: i === 2 ? 180 : 0, vibHz: 30 }));
   } else if (tipo === 'coelho') { // guinchinhos e fungadas
     [0, 0.11, 0.22].forEach((d, i) => petVoz(ctx, { t0: t + d, dur: 0.07, freqs: [1500 + i * 120, 2100 + i * 150], tipo: 'sine', filtro: 1900, q: 1, vol: 0.12 }));
   } else if (tipo === 'cavalo') { // relincho
@@ -131,11 +148,12 @@ export function petCoracoes(el, n = 7) {
 // ---------- Passeio pela parte de baixo da tela ----------
 // O bichinho alterna entre ficar parado (respirando) e caminhar até um ponto aleatório.
 export function petPasseio(el) {
-  let x = null, alvo = null, ateQuando = 0, ligado = false, ultimo = 0, raf = 0;
+  let x = null, alvo = null, ateQuando = 0, ligado = false, ultimo = 0, raf = 0, y = 0, alvoY = 0, fase = 0;
+  const voa = () => el.dataset.voa === '1';
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
   const largura = () => el.getBoundingClientRect().width || 80;
   const limite = () => Math.max(0, window.innerWidth - largura() - 10);
-  function parar(ms) { alvo = null; ateQuando = performance.now() + ms; el.classList.remove('andando'); }
+  function parar(ms) { alvo = null; ateQuando = performance.now() + ms; el.classList.remove('andando'); el.classList.toggle('voando', voa() && y > 4); }
   function passo(t) {
     raf = requestAnimationFrame(passo);
     const dt = Math.min(0.1, (t - (ultimo || t)) / 1000); ultimo = t;
@@ -148,9 +166,19 @@ export function petPasseio(el) {
       let novo = 10 + Math.random() * (L - 10);
       if (Math.abs(novo - x) < 60) novo = x > L / 2 ? x - 120 : x + 120;
       alvo = Math.max(10, Math.min(L, novo));
-      el.dataset.dir = alvo < x ? 'esq' : 'dir'; el.classList.add('andando');
+      // Passarinho: voa para qualquer altura; às vezes pousa de volta no chão.
+      if (voa()) alvoY = Math.random() < 0.4 ? 0 : Math.random() * Math.max(0, window.innerHeight - largura() - 140);
+      el.dataset.dir = alvo < x ? 'esq' : 'dir'; el.classList.add(voa() ? 'voando' : 'andando');
     }
-    const vel = 46, d = alvo - x, mov = Math.sign(d) * Math.min(Math.abs(d), vel * dt);
+    const vel = voa() ? 130 : 46, d = alvo - x;
+    if (voa()) {
+      const dist = Math.hypot(d, alvoY - y) || 1, k = Math.min(1, (vel * dt) / dist);
+      x += d * k; y += (alvoY - y) * k; fase += dt * 9;
+      el.style.left = `${Math.round(x)}px`; el.style.bottom = `${Math.round(16 + y + (y > 4 ? Math.sin(fase) * 6 : 0))}px`;
+      if (dist < 2) { el.style.bottom = `${Math.round(16 + y)}px`; parar(y < 4 ? 2500 + Math.random() * 5000 : 1200 + Math.random() * 2500); }
+      return;
+    }
+    const mov = Math.sign(d) * Math.min(Math.abs(d), vel * dt);
     x += mov; el.style.left = `${Math.round(x)}px`;
     if (Math.abs(alvo - x) < 1) parar(2500 + Math.random() * 6500);
   }
@@ -158,8 +186,10 @@ export function petPasseio(el) {
     ligar(sim) {
       if (sim === ligado) return; ligado = sim;
       if (sim) { el.style.right = 'auto'; if (x === null) x = limite(); el.style.left = `${Math.round(x)}px`; parar(1500); if (!raf) raf = requestAnimationFrame(passo); }
-      else { parar(0); el.style.left = ''; el.style.right = ''; x = null; }
+      else { parar(0); el.style.left = ''; el.style.right = ''; el.style.bottom = ''; x = null; y = 0; alvoY = 0; }
     },
     pausar(ms = 2200) { if (ligado) parar(ms); },
+    // Trocou de bicho: quem não voa volta para o chão.
+    pousar() { y = 0; alvoY = 0; el.style.bottom = ''; if (ligado) parar(800); },
   };
 }
