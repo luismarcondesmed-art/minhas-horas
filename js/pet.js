@@ -8,7 +8,9 @@ export const PET_CORES = [
   ['#e8a15b', 'Caramelo'], ['#f4ead8', 'Creme'], ['#fbfbfb', 'Branco'], ['#9aa0a6', 'Cinza'],
   ['#3b3533', 'Preto'], ['#7a4b33', 'Chocolate'], ['#f2a7b8', 'Rosa'], ['#9cc6e8', 'Azul'],
 ];
-export const PET_PADRAO = { ligado: true, tipo: 'gato', cor: '#e8a15b', nome: '', som: true };
+// Pelagens especiais (só para o gato).
+export const PET_GATOS = [['frajola', 'Frajola'], ['preto', 'Gato preto']];
+export const PET_PADRAO = { ligado: true, tipo: 'gato', cor: '#e8a15b', nome: '', som: true, andar: true };
 
 function petMix(hex, alvo, k) {
   const a = parseInt(hex.slice(1), 16), b = parseInt(alvo.slice(1), 16);
@@ -19,20 +21,24 @@ function petLum(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * ((n
 
 // Desenho de frente, estilo fofinho. viewBox 120×120.
 export function petSVG(tipo, cor) {
-  const c = /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : PET_PADRAO.cor;
+  const frajola = tipo === 'gato' && cor === 'frajola', gatoPreto = tipo === 'gato' && cor === 'preto';
+  const c = frajola ? '#2b2624' : gatoPreto ? '#1c1817' : /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : PET_PADRAO.cor;
   const escuro = petLum(c) < 0.3;
-  const claro = escuro ? petMix(c, '#ffffff', 0.25) : petMix(c, '#ffffff', 0.55);
+  let claro = escuro ? petMix(c, '#ffffff', 0.25) : petMix(c, '#ffffff', 0.55);
   const fundo = escuro ? petMix(c, '#ffffff', 0.12) : petMix(c, '#000000', 0.28);
-  const linha = escuro ? '#141110' : petMix(c, '#2a1d16', 0.75);
-  const olho = escuro ? '#f3e8da' : '#2a1d16', brilho = escuro ? '#2a1d16' : '#ffffff';
+  const linha = escuro ? '#0d0b0a' : petMix(c, '#2a1d16', 0.75);
+  let olho = escuro ? '#f3e8da' : '#2a1d16', brilho = escuro ? '#2a1d16' : '#ffffff';
+  if (frajola) claro = '#fbfaf7';
+  if (gatoPreto) { olho = '#d8d33c'; brilho = '#ffffff'; claro = petMix(c, '#ffffff', 0.08); }
   const rosa = '#f4a3b5';
   const olhos = (y = 60, dx = 13) => `<g class="pet-olhos">
       <ellipse cx="${60 - dx}" cy="${y}" rx="5" ry="6" fill="${olho}"/><ellipse cx="${60 + dx}" cy="${y}" rx="5" ry="6" fill="${olho}"/>
+      ${gatoPreto ? `<ellipse cx="${60 - dx}" cy="${y}" rx="1.4" ry="4.6" fill="#120f0e"/><ellipse cx="${60 + dx}" cy="${y}" rx="1.4" ry="4.6" fill="#120f0e"/>` : ''}
       <circle cx="${61.5 - dx}" cy="${y - 2}" r="1.7" fill="${brilho}"/><circle cx="${61.5 + dx}" cy="${y - 2}" r="1.7" fill="${brilho}"/></g>
     <ellipse cx="${60 - dx - 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/><ellipse cx="${60 + dx + 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/>`;
   const corpo = `<ellipse class="pet-corpo" cx="60" cy="96" rx="27" ry="19" fill="${c}" stroke="${linha}" stroke-width="2"/>
     <ellipse cx="60" cy="100" rx="15" ry="11" fill="${claro}"/>
-    <ellipse cx="47" cy="112" rx="7" ry="4.5" fill="${c}" stroke="${linha}" stroke-width="2"/><ellipse cx="73" cy="112" rx="7" ry="4.5" fill="${c}" stroke="${linha}" stroke-width="2"/>`;
+    <ellipse cx="47" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/><ellipse cx="73" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/>`;
   let atras = '', orelhas = '', cabeca = '', rosto = '';
   const st = `stroke="${linha}" stroke-width="2" stroke-linejoin="round"`;
   if (tipo === 'cachorro') {
@@ -63,9 +69,9 @@ export function petSVG(tipo, cor) {
     orelhas = `<g class="pet-orelhas"><path d="M33 46 l3 -30 l22 16z" fill="${c}" ${st}/><path d="M87 46 l-3 -30 l-22 16z" fill="${c}" ${st}/>
       <path d="M38 38 l2 -14 l10 8z" fill="${rosa}"/><path d="M82 38 l-2 -14 l-10 8z" fill="${rosa}"/></g>`;
     cabeca = `<ellipse cx="60" cy="58" rx="31" ry="27" fill="${c}" ${st}/>`;
-    rosto = `${olhos(57)}<path d="M57 66 l3 3 l3 -3z" fill="${rosa}" stroke="${linha}" stroke-width="1.2" stroke-linejoin="round"/>
+    rosto = `${frajola ? `<path d="M60 58 q-5 4 -7 9 q-12 1 -14 9 q8 8 21 8 q13 0 21 -8 q-2 -8 -14 -9 q-2 -5 -7 -9z" fill="${claro}"/>` : ''}${olhos(57)}<path d="M57 66 l3 3 l3 -3z" fill="${rosa}" stroke="${linha}" stroke-width="1.2" stroke-linejoin="round"/>
       <path d="M60 69 v2 M60 71 q-4 4 -7 0 M60 71 q4 4 7 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M34 64 l-12 -2 M34 69 l-12 2 M86 64 l12 -2 M86 69 l12 2" stroke="${linha}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;
+      <path d="M34 64 l-12 -2 M34 69 l-12 2 M86 64 l12 -2 M86 69 l12 2" stroke="${escuro ? '#d9d2c8' : linha}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;
   }
   return `<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="${tipo}">
     <g class="pet-tudo">${atras}${corpo}<g class="pet-cabeca">${orelhas}${cabeca}${rosto}</g></g></svg>`;
@@ -120,4 +126,40 @@ export function petCoracoes(el, n = 7) {
     document.body.appendChild(h);
     setTimeout(() => h.remove(), 1700 + i * 70);
   }
+}
+
+// ---------- Passeio pela parte de baixo da tela ----------
+// O bichinho alterna entre ficar parado (respirando) e caminhar até um ponto aleatório.
+export function petPasseio(el) {
+  let x = null, alvo = null, ateQuando = 0, ligado = false, ultimo = 0, raf = 0;
+  const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
+  const largura = () => el.getBoundingClientRect().width || 80;
+  const limite = () => Math.max(0, window.innerWidth - largura() - 10);
+  function parar(ms) { alvo = null; ateQuando = performance.now() + ms; el.classList.remove('andando'); }
+  function passo(t) {
+    raf = requestAnimationFrame(passo);
+    const dt = Math.min(0.1, (t - (ultimo || t)) / 1000); ultimo = t;
+    if (!ligado || el.hidden || document.hidden || reduzir.matches) return;
+    if (x === null) x = limite();
+    if (x > limite()) x = limite();
+    if (alvo === null) {
+      if (t < ateQuando) return;
+      const L = limite(); if (L < 60) return;
+      let novo = 10 + Math.random() * (L - 10);
+      if (Math.abs(novo - x) < 60) novo = x > L / 2 ? x - 120 : x + 120;
+      alvo = Math.max(10, Math.min(L, novo));
+      el.dataset.dir = alvo < x ? 'esq' : 'dir'; el.classList.add('andando');
+    }
+    const vel = 46, d = alvo - x, mov = Math.sign(d) * Math.min(Math.abs(d), vel * dt);
+    x += mov; el.style.left = `${Math.round(x)}px`;
+    if (Math.abs(alvo - x) < 1) parar(2500 + Math.random() * 6500);
+  }
+  return {
+    ligar(sim) {
+      if (sim === ligado) return; ligado = sim;
+      if (sim) { el.style.right = 'auto'; if (x === null) x = limite(); el.style.left = `${Math.round(x)}px`; parar(1500); if (!raf) raf = requestAnimationFrame(passo); }
+      else { parar(0); el.style.left = ''; el.style.right = ''; x = null; }
+    },
+    pausar(ms = 2200) { if (ligado) parar(ms); },
+  };
 }

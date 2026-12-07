@@ -385,3 +385,15 @@ button:disabled { opacity: .55; cursor: progress; }
 .petaj .swt { margin-top: 12px; }
 @media (max-width: 640px) { .pet { width: 64px; height: 66px; right: 10px; bottom: 10px; } }
 .petaj .pal { grid-template-columns: repeat(8, 1fr); max-width: 420px; }
+/* Passeio */
+.pet.andando .pet-tudo { animation: petAnda .46s ease-in-out infinite; }
+.pet.andando .pet-rabo { animation: petRabo .46s ease-in-out infinite; }
+.pet.andando[data-dir="esq"] .pet-svg { transform: rotate(-3deg); }
+.pet.andando[data-dir="dir"] .pet-svg { transform: rotate(3deg); }
+.pet .pet-svg { transition: transform .3s; }
+@keyframes petAnda { 0%, 100% { transform: translateY(0) rotate(-5deg); } 25% { transform: translateY(-6%) rotate(0); } 50% { transform: translateY(0) rotate(5deg); } 75% { transform: translateY(-6%) rotate(0); } }
+.feliz.andando .pet-tudo, .pet.feliz .pet-tudo { animation: petPulo .75s cubic-bezier(.3,.7,.4,1) both; }
+/* Pelagens especiais do gato */
+.sw.esp.frajola { background: linear-gradient(135deg, #2b2624 0 50%, #fbfaf7 50% 100%); }
+.sw.esp.preto { background: radial-gradient(circle at 36% 42%, #d8d33c 0 9%, transparent 10%), radial-gradient(circle at 64% 42%, #d8d33c 0 9%, transparent 10%), #1c1817; }
+.petaj .pal { grid-template-columns: repeat(auto-fill, 38px); max-width: none; gap: 9px; }
