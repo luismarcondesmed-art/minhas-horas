@@ -336,3 +336,52 @@ button:disabled { opacity: .55; cursor: progress; }
 @keyframes vivo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok, #2e7d4f) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 .conta:not(:has(img, .av)) { padding-left: 12px; }
 @media (max-width: 640px) { .conta .cn { display: none; } .conta { padding: 3px; } .conta:not(:has(img, .av)) .cn { display: grid; } .conta:not(:has(img, .av)) { padding: 3px 12px; } }
+
+/* ---------- Bichinho ---------- */
+.pet { position: fixed; right: 18px; bottom: 16px; z-index: 40; width: 84px; height: 87px; padding: 0; border: 0; background: none; cursor: pointer;
+  filter: drop-shadow(0 6px 10px rgba(40, 25, 15, .18)); -webkit-tap-highlight-color: transparent; }
+.pet:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 16px; }
+.pet:active { transform: none; }
+.pet-svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.pet-svg g { transform-box: fill-box; }
+.pet-tudo { transform-origin: 50% 100%; animation: petRespira 3.2s ease-in-out infinite; }
+.pet-cabeca { transform-origin: 50% 90%; }
+.pet-olhos { transform-origin: center; animation: petPisca 5s infinite; }
+.pet-rabo { transform-box: fill-box; transform-origin: 0% 100%; animation: petRabo 2.4s ease-in-out infinite; }
+.pet-svg[data-tipo="coelho"] .pet-rabo { transform-origin: center; }
+.pet-orelhas { transform-origin: 50% 100%; }
+.pet:hover .pet-orelhas, .petprev:hover .pet-orelhas { animation: petOrelha .5s ease-in-out 2; }
+@keyframes petRespira { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, .975); } }
+@keyframes petPisca { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes petRabo { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-10deg); } }
+@keyframes petOrelha { 50% { transform: rotate(-4deg) scaleY(1.04); } }
+.pet.chega { animation: petChega .6s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes petChega { from { transform: translateY(30px) scale(.6); opacity: 0; } }
+/* Carinho: amassa, pula e balança; cada bicho com seu jeito */
+.feliz .pet-tudo { animation: petPulo .75s cubic-bezier(.3,.7,.4,1) both; }
+.feliz .pet-olhos { animation: petFeliz .75s both; }
+.feliz .pet-rabo { animation: petRabo .14s ease-in-out 5; }
+.feliz .pet-svg[data-tipo="coelho"] .pet-tudo { animation: petPuloAlto .75s cubic-bezier(.3,.7,.4,1) both; }
+.feliz .pet-svg[data-tipo="cavalo"] .pet-cabeca { animation: petCabeca .75s ease-in-out both; }
+.feliz .pet-svg[data-tipo="gato"] .pet-orelhas, .feliz .pet-svg[data-tipo="cachorro"] .pet-orelhas { animation: petOrelha .25s ease-in-out 3; }
+@keyframes petPulo { 0% { transform: scale(1); } 15% { transform: scale(1.12, .82); } 40% { transform: translateY(-16%) scale(.94, 1.08) rotate(-4deg); }
+  60% { transform: translateY(0) scale(1.06, .94) rotate(3deg); } 80% { transform: scale(.98, 1.02) rotate(-1deg); } 100% { transform: scale(1); } }
+@keyframes petPuloAlto { 0% { transform: scale(1); } 15% { transform: scale(1.12, .8); } 40% { transform: translateY(-30%) scale(.92, 1.1); }
+  62% { transform: translateY(0) scale(1.08, .92); } 100% { transform: scale(1); } }
+@keyframes petCabeca { 30% { transform: rotate(-10deg) translateY(-4%); } 60% { transform: rotate(8deg); } }
+@keyframes petFeliz { 0%, 100% { transform: scaleY(1); } 20%, 75% { transform: scaleY(.35); } }
+.pet-coracao { position: fixed; z-index: 60; pointer-events: none; animation: petCoracao 1.5s ease-out both; }
+.pet-coracao svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+@keyframes petCoracao { 0% { transform: translate(0, 0) scale(.3) rotate(0); opacity: 0; } 15% { opacity: 1; transform: translate(calc(var(--dx) * .2), -12px) scale(1.1) rotate(0); }
+  100% { transform: translate(var(--dx), calc(var(--sobe) * -1)) scale(.8) rotate(var(--rot)); opacity: 0; } }
+/* Ajustes › Bichinho */
+.petaj .petprev { display: block; margin: 0 auto; width: 132px; height: 136px; border: 0; background: var(--soft); border-radius: 50%; padding: 12px; cursor: pointer; }
+.petaj .petprev:active { transform: none; }
+.pettipos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pettipo { display: grid; justify-items: center; gap: 2px; border: 1px solid var(--line); background: none; border-radius: 14px; padding: 8px 4px 6px; font-size: 14px; color: var(--ink); }
+.pettipo svg { width: 46px; height: 48px; }
+.pettipo .pet-tudo, .pettipo .pet-olhos, .pettipo .pet-rabo { animation: none; }
+.pettipo[aria-pressed="true"] { border-color: var(--ink); background: var(--soft); box-shadow: inset 0 0 0 1px var(--ink); }
+.petaj .swt { margin-top: 12px; }
+@media (max-width: 640px) { .pet { width: 64px; height: 66px; right: 10px; bottom: 10px; } }
+.petaj .pal { grid-template-columns: repeat(8, 1fr); max-width: 420px; }

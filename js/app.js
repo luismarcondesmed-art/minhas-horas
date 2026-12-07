@@ -4,6 +4,7 @@ import {
   periodRange, shiftPeriod, rangeSummary,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
+import { PET_TIPOS, PET_CORES, PET_PADRAO, petSVG, petSom, petCoracoes } from './pet.js';
 import { createLocalStore, createCloudStore, createArtifactStore, newId, slugApelido } from './store.js';
 
 /* ---------- Constantes ---------- */
@@ -89,7 +90,7 @@ function renderAll() {
   if (!store) return;
   const login = store.mode === 'cloud' && !conta;
   document.querySelector('.tabs').hidden = login;
-  renderConta();
+  renderConta(); renderPet(login);
   if (login) { renderLogin(); return; }
   $('#vReg').hidden = tab !== 'reg'; $('#vHist').hidden = tab !== 'hist';
   if (busy()) { pending = true; return; }
@@ -146,6 +147,27 @@ function renderConta() {
     b.onclick = () => { prefs.forcarLocal = false; savePrefs(); location.reload(); };
   } else { b.hidden = true; b.innerHTML = ''; }
 }
+// ---------- Bichinho ----------
+const petCfg = () => ({ ...PET_PADRAO, ...(data.settings.pet || {}) });
+let petChave = '';
+function renderPet(esconder) {
+  const b = $('#pet'); if (!b) return;
+  const p = petCfg();
+  if (esconder || !p.ligado) { b.hidden = true; return; }
+  b.hidden = false;
+  const chave = p.tipo + p.cor;
+  if (chave !== petChave) { petChave = chave; b.innerHTML = petSVG(p.tipo, p.cor); b.classList.remove('chega'); void b.offsetWidth; b.classList.add('chega'); }
+  const nm = PET_TIPOS.find(([k]) => k === p.tipo)?.[1] || 'Bichinho';
+  b.setAttribute('aria-label', `${p.nome || nm}: clique para fazer carinho`); b.title = p.nome || nm;
+}
+function carinho(el, tipo, som) {
+  if (som) petSom(tipo);
+  el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz');
+  clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove('feliz'), 900);
+  petCoracoes(el); navigator.vibrate?.(10);
+}
+async function savePet(patch) { await store.saveSettings({ ...data.settings, pet: { ...petCfg(), ...patch } }); }
+
 function renderLogin() {
   $('#vHist').hidden = true; $('#vReg').hidden = false;
   $('#vReg').innerHTML = conta === undefined ? '<p class="empty" style="text-align:center">Carregando…</p>' : `
@@ -545,11 +567,22 @@ function abrirAjustes(sec = data.settings.nome ? 'horario' : 'perfil') {
   const d = $('#dlgAjustes'); if (!d.open) d.showModal();
 }
 function drawAjustes() {
-  const s = data.settings, T = [['perfil', 'Perfil'], ['horario', 'Jornada'], ['extra', 'Hora extra'], ['atividades', 'Atividades'], ['dados', 'Dados']];
+  const s = data.settings, T = [['perfil', 'Perfil'], ['horario', 'Jornada'], ['extra', 'Hora extra'], ['atividades', 'Atividades'], ['bichinho', 'Bichinho'], ['dados', 'Dados']];
   let corpo = '';
   if (ajTab === 'perfil') {
     corpo = `<div class="f"><label for="ajNome">Nome de quem faz as horas</label><input class="line big" id="ajNome" data-a="nome" value="${esc(aj.nome)}" placeholder="Ex.: Ana Souza" autocomplete="name"></div>
       <p class="note">Aparece no topo da tela de registro e no cabeçalho do relatório em PDF.</p>`;
+  } else if (ajTab === 'bichinho') {
+    const p = petCfg();
+    corpo = `<div class="petaj">
+        <button class="petprev" id="petPrev" aria-label="Fazer carinho">${petSVG(p.tipo, p.cor)}</button>
+        <p class="note" style="text-align:center;margin:4px 0 14px">Clique no bichinho para fazer carinho.</p>
+        <div class="f"><label>Bicho</label><div class="pettipos">${PET_TIPOS.map(([k, l]) => `<button class="pettipo" data-pt="${k}" aria-pressed="${p.tipo === k}">${petSVG(k, p.cor)}<span>${l}</span></button>`).join('')}</div></div>
+        <div class="f"><label>Cor</label><div class="pal">${PET_CORES.map(([c, l]) => `<button class="sw" data-pc="${c}" style="background:${c}" aria-pressed="${p.cor === c}" title="${l}" aria-label="${l}"></button>`).join('')}</div></div>
+        <div class="f"><label for="petNome">Nome do bichinho</label><input class="line" id="petNome" value="${esc(p.nome)}" placeholder="Ex.: Paçoca" maxlength="24"></div>
+        <button class="swt" id="swPet" role="switch" aria-checked="${p.ligado}"><span class="swt-t"><b>Mostrar o bichinho</b><small>Fica no canto da tela.</small></span><span class="swt-k" aria-hidden="true"></span></button>
+        <button class="swt" id="swPetSom" role="switch" aria-checked="${p.som}"><span class="swt-t"><b>Som ao fazer carinho</b><small>Um barulhinho de ${esc((PET_TIPOS.find(([k]) => k === p.tipo) || [, ''])[1].toLowerCase())}.</small></span><span class="swt-k" aria-hidden="true"></span></button>
+      </div>`;
   } else if (ajTab === 'horario') {
     const tmp = { ...s, turnos: aj.turnos }, sem = ORDEM.map((d) => [d, expectedDow(d, tmp)]).filter(([, m]) => m);
     const sw = `<button class="swt" id="swJor" role="switch" aria-checked="${aj.controleJornada}"><span class="swt-t"><b>Registrar também a jornada regular</b>
@@ -610,6 +643,11 @@ function bindAjustes() {
       else if (k === '6') aj.turnos = [{ dias: [...u], inicio: '08:00', fim: '14:00' }];
       else aj.turnos.push({ dias: [6], inicio: '08:00', fim: '12:00' });
       return drawAjustes(); }
+    if (e.target.closest('#petPrev')) { const p = petCfg(); return carinho(e.target.closest('#petPrev'), p.tipo, p.som); }
+    const pt = e.target.closest('[data-pt]'); if (pt) { await savePet({ tipo: pt.dataset.pt }); drawAjustes(); const p = petCfg(); return carinho($('#petPrev'), p.tipo, p.som); }
+    const pc = e.target.closest('[data-pc]'); if (pc) { await savePet({ cor: pc.dataset.pc }); drawAjustes(); return carinho($('#petPrev'), petCfg().tipo, false); }
+    if (e.target.closest('#swPet')) { await savePet({ ligado: !petCfg().ligado }); return drawAjustes(); }
+    if (e.target.closest('#swPetSom')) { await savePet({ som: !petCfg().som }); return drawAjustes(); }
     if (e.target.closest('#swJor')) { aj.controleJornada = !aj.controleJornada; return drawAjustes(); }
     const rb = e.target.closest('#rem [data-v]'); if (rb) { aj.heRemunerada = rb.dataset.v === '1'; return drawAjustes(); }
     if (e.target.closest('[data-nova]')) return abrirAtv(null);
@@ -638,6 +676,7 @@ function bindAjustes() {
   });
   d.addEventListener('input', (e) => { const a = e.target.dataset.a; if (a) aj[a] = e.target.value; });
   d.addEventListener('change', async (e) => {
+    if (e.target.id === 'petNome') { await savePet({ nome: e.target.value.trim() }); return; }
     const pr = e.target.closest('[data-i]');
     if (pr && e.target.dataset.k) { aj.turnos[+pr.dataset.i][e.target.dataset.k] = e.target.value; return drawAjustes(); }
     if (e.target.id === 'imp') importCSV(e.target.files[0]);
@@ -673,6 +712,7 @@ function bindGlobal() {
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
   $('#btnTema').onclick = () => { prefs.tema = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; savePrefs(); aplicarTema(); };
   $('#btnAjustes').onclick = () => abrirAjustes();
+  $('#pet').onclick = () => { const p = petCfg(); carinho($('#pet'), p.tipo, p.som); };
   bindList($('#vReg')); bindList($('#vHist')); bindAjustes(); bindNovo(); bindAtv();
   ['#dlgNovo', '#dlgAtv'].forEach((k) => $(k).addEventListener('close', () => { if (!$('#dlgAjustes').open) renderAll(); }));
   setTab(tab);

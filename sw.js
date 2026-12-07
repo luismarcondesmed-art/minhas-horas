@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet (os dados sincronizam quando voltar).
-const CACHE = 'minhas-horas-v7';
-const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/calc.js', 'js/pdf.js', 'js/store.js', 'js/firebase-config.js',
+const CACHE = 'minhas-horas-v8';
+const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/calc.js', 'js/pdf.js', 'js/pet.js', 'js/store.js', 'js/firebase-config.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

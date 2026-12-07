@@ -10,6 +10,7 @@ store = (root/'js/store.js').read_text()
 store = store[:store.index('export async function createCloudStore')]
 store = strip(store).replace("const SDK = 'https://www.gstatic.com/firebasejs/13.4.0';", "")
 pdf = strip((root/'js/pdf.js').read_text())
+pet = strip((root/'js/pet.js').read_text())
 app = strip((root/'js/app.js').read_text())
 # boot sem Firebase e sem service worker
 app = re.sub(r"  \} else \{\n    let cfg = null;[\s\S]*?else store = createLocalStore\(\);\n  \}", "  } else store = createLocalStore();", app)
@@ -24,7 +25,7 @@ html = re.sub(r'\s*<link rel="manifest"[^>]*>', '', html)
 html = re.sub(r'\s*<link rel="apple-touch-icon"[^>]*>', '', html)
 html = html.replace('href="icons/icon.svg"', f'href="{icon}"')
 html = html.replace('<link rel="stylesheet" href="css/styles.css">', f'<style>\n{css}\n</style>')
-html = html.replace('<script type="module" src="js/app.js"></script>', f'<script>\n(() => {{\n{calc}\n{pdf}\n{store}\n{app}\n}})();\n</script>')
+html = html.replace('<script type="module" src="js/app.js"></script>', f'<script>\n(() => {{\n{calc}\n{pdf}\n{pet}\n{store}\n{app}\n}})();\n</script>')
 out = root.parent/'minhas-horas.html'
 out.write_text(html)
 print(out, len(html))
