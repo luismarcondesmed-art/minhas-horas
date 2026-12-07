@@ -20,6 +20,18 @@ function petMix(hex, alvo, k) {
 function petLum(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
 
 // Desenho de frente, estilo fofinho. viewBox 120×120.
+export function petPaleta(tipo, cor) {
+  const frajola = tipo === 'gato' && cor === 'frajola', gatoPreto = tipo === 'gato' && cor === 'preto';
+  const c = frajola ? '#2b2624' : gatoPreto ? '#1c1817' : /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : PET_PADRAO.cor;
+  const escuro = petLum(c) < 0.3;
+  let claro = escuro ? petMix(c, '#ffffff', 0.25) : petMix(c, '#ffffff', 0.55);
+  const fundo = escuro ? petMix(c, '#ffffff', 0.12) : petMix(c, '#000000', 0.28);
+  const linha = escuro ? '#0d0b0a' : petMix(c, '#2a1d16', 0.75);
+  let olho = escuro ? '#f3e8da' : '#2a1d16', brilho = escuro ? '#2a1d16' : '#ffffff';
+  if (frajola) claro = '#fbfaf7';
+  if (gatoPreto) { olho = '#d8d33c'; brilho = '#ffffff'; claro = petMix(c, '#ffffff', 0.08); }
+  return { c, claro, fundo, linha, olho, brilho, frajola, gatoPreto, escuro, rosa: '#f4a3b5' };
+}
 export function petSVG(tipo, cor) {
   const frajola = tipo === 'gato' && cor === 'frajola', gatoPreto = tipo === 'gato' && cor === 'preto';
   const c = frajola ? '#2b2624' : gatoPreto ? '#1c1817' : /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : PET_PADRAO.cor;
@@ -145,51 +157,385 @@ export function petCoracoes(el, n = 7) {
   }
 }
 
-// ---------- Passeio pela parte de baixo da tela ----------
-// O bichinho alterna entre ficar parado (respirando) e caminhar até um ponto aleatório.
-export function petPasseio(el) {
-  let x = null, alvo = null, ateQuando = 0, ligado = false, ultimo = 0, raf = 0, y = 0, alvoY = 0, fase = 0;
-  const voa = () => el.dataset.voa === '1';
+
+// ---------- De perfil (andando), virado para a direita. viewBox 140×110, patas no y≈100 ----------
+// Pernas: p1 = traseira de trás, p2 = dianteira de trás, p3 = traseira da frente, p4 = dianteira da frente.
+export function petLado(tipo, cor) {
+  const P = petPaleta(tipo, cor), { c, claro, fundo, linha, olho, brilho, rosa } = P;
+  const st = `stroke="${linha}" stroke-width="2" stroke-linejoin="round"`;
+  const pata = P.frajola ? claro : c;
+  const perna = (cls, x, top, len, w, cor2, casco) => `<g class="pl-perna ${cls}"><rect x="${x - w / 2}" y="${top}" width="${w}" height="${len}" rx="${w / 2}" fill="${cor2}" ${st}/>` +
+    (casco ? `<rect x="${x - w / 2 - 0.5}" y="${top + len - 6}" width="${w + 1}" height="7" rx="2" fill="${casco}" ${st}/>` : `<ellipse cx="${x + 1.5}" cy="${top + len - 1}" rx="${w / 2 + 2}" ry="3.6" fill="${cls === 'p3' || cls === 'p4' ? pata : fundo}" ${st}/>`) + '</g>';
+  const olhoLado = (x, y, r = 4.6) => `<g class="pet-olhos"><ellipse cx="${x}" cy="${y}" rx="${r * 0.85}" ry="${r}" fill="${olho}"/>` +
+    (P.gatoPreto ? `<ellipse cx="${x}" cy="${y}" rx="1.2" ry="${r * 0.8}" fill="#120f0e"/>` : '') + `<circle cx="${x + 1.3}" cy="${y - 1.6}" r="1.5" fill="${brilho}"/></g>`;
+  const bochecha = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="4.5" ry="2.6" fill="${rosa}" opacity=".55"/>`;
+  let s = '';
+  if (tipo === 'cachorro') {
+    s = `<path class="pl-rabo" d="M38 58 q-14 -6 -12 -24" fill="none" stroke="${linha}" stroke-width="9" stroke-linecap="round"/><path class="pl-rabo" d="M38 58 q-14 -6 -12 -24" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>
+      ${perna('p1', 46, 66, 32, 9, fundo)}${perna('p2', 86, 66, 32, 9, fundo)}
+      <g class="pl-corpo"><ellipse cx="66" cy="64" rx="32" ry="17" fill="${c}" ${st}/><ellipse cx="72" cy="72" rx="18" ry="7" fill="${claro}"/></g>
+      ${perna('p3', 54, 66, 32, 9, c)}${perna('p4', 94, 66, 32, 9, c)}
+      <g class="pl-cabeca"><circle cx="104" cy="44" r="18" fill="${c}" ${st}/><ellipse cx="120" cy="51" rx="10" ry="8" fill="${claro}" ${st}/><ellipse cx="128" cy="47" rx="3.6" ry="3" fill="${linha}"/>
+        <path d="M119 57 q4 3 8 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/><path class="pet-lingua" d="M120 58 q2 7 5 0" fill="${rosa}" stroke="${linha}" stroke-width="1.2"/>
+        ${olhoLado(110, 40)}${bochecha(110, 51)}<path class="pl-orelha" d="M94 30 q-10 2 -9 20 q2 6 8 2 q2 -10 4 -18z" fill="${fundo}" ${st}/></g>`;
+  } else if (tipo === 'coelho') {
+    s = `<circle class="pl-rabo" cx="38" cy="70" r="8" fill="${claro}" ${st}/>
+      ${perna('p2', 82, 80, 20, 8, fundo)}
+      <g class="pl-perna p1"><ellipse cx="50" cy="96" rx="14" ry="4.5" fill="${fundo}" ${st}/></g>
+      <g class="pl-corpo"><ellipse cx="64" cy="72" rx="28" ry="21" fill="${c}" ${st}/><ellipse cx="52" cy="84" rx="13" ry="11" fill="${c}" ${st}/><ellipse cx="72" cy="82" rx="14" ry="8" fill="${claro}"/></g>
+      <g class="pl-perna p3"><ellipse cx="56" cy="98" rx="14" ry="4.5" fill="${pata}" ${st}/></g>
+      ${perna('p4', 88, 80, 20, 8, c)}
+      <g class="pl-cabeca"><g class="pl-orelha"><ellipse cx="84" cy="24" rx="7" ry="21" fill="${c}" ${st} transform="rotate(-18 84 44)"/><ellipse cx="84" cy="26" rx="3" ry="14" fill="${rosa}" transform="rotate(-18 84 44)"/></g>
+        <circle cx="96" cy="54" r="16" fill="${c}" ${st}/><path d="M110 56 l3 2 l-3 2z" fill="${rosa}" stroke="${linha}" stroke-width="1"/>
+        ${olhoLado(101, 50)}${bochecha(104, 60)}</g>`;
+  } else if (tipo === 'cavalo') {
+    s = `<path class="pl-rabo" d="M34 48 q-12 6 -10 36 q8 -4 12 -18 q2 -10 2 -16z" fill="${fundo}" ${st}/>
+      ${perna('p1', 44, 58, 41, 8, fundo, linha)}${perna('p2', 86, 58, 41, 8, fundo, linha)}
+      <g class="pl-corpo"><ellipse cx="66" cy="54" rx="34" ry="16" fill="${c}" ${st}/><ellipse cx="68" cy="62" rx="20" ry="6" fill="${claro}"/></g>
+      ${perna('p3', 52, 58, 41, 8, c, linha)}${perna('p4', 94, 58, 41, 8, c, linha)}
+      <g class="pl-cabeca"><path d="M84 46 l6 -26 l16 2 l-4 34z" fill="${c}" ${st}/>
+        <path d="M88 44 q-2 -14 4 -28 q4 -4 8 -2 q-6 12 -4 28z" fill="${fundo}" ${st}/>
+        <ellipse cx="114" cy="28" rx="17" ry="10" fill="${c}" ${st} transform="rotate(22 114 28)"/><ellipse cx="124" cy="34" rx="7" ry="6" fill="${claro}" transform="rotate(22 124 34)"/>
+        <ellipse cx="127" cy="35" rx="1.8" ry="2.2" fill="${linha}"/><path d="M100 18 l-1 -12 l8 9z" fill="${c}" ${st}/>${olhoLado(110, 23, 4)}</g>`;
+  } else if (tipo === 'passaro') {
+    const bico = '#f3a23a';
+    s = `<path class="pl-rabo" d="M48 62 l-22 -8 l4 16z" fill="${fundo}" ${st}/>
+      <g class="pl-perna p1"><path d="M62 82 v16 m-4 2 h9" stroke="${bico}" stroke-width="2.4" stroke-linecap="round" fill="none"/></g>
+      <g class="pl-corpo"><ellipse cx="68" cy="64" rx="24" ry="20" fill="${c}" ${st}/><ellipse cx="76" cy="72" rx="13" ry="10" fill="${claro}"/></g>
+      <g class="pl-perna p3"><path d="M72 82 v16 m-4 2 h9" stroke="${bico}" stroke-width="2.4" stroke-linecap="round" fill="none"/></g>
+      <g class="pl-asa"><ellipse cx="62" cy="62" rx="16" ry="10" fill="${fundo}" ${st}/></g>
+      <g class="pl-cabeca"><circle cx="88" cy="44" r="14" fill="${c}" ${st}/><path d="M100 40 l12 4 l-12 5z" fill="${bico}" stroke="${linha}" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M84 31 q2 -8 7 -5" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>${olhoLado(92, 41, 4)}${bochecha(92, 50)}</g>`;
+  } else { // gato
+    s = `<path class="pl-rabo" d="M38 60 q-18 -4 -16 -30 q2 -8 8 -6" fill="none" stroke="${linha}" stroke-width="9" stroke-linecap="round"/><path class="pl-rabo" d="M38 60 q-18 -4 -16 -30 q2 -8 8 -6" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>
+      ${perna('p1', 46, 70, 30, 8, fundo)}${perna('p2', 84, 70, 30, 8, fundo)}
+      <g class="pl-corpo"><ellipse cx="66" cy="66" rx="30" ry="15" fill="${c}" ${st}/><ellipse cx="72" cy="74" rx="17" ry="6" fill="${claro}"/></g>
+      ${perna('p3', 54, 70, 30, 8, c)}${perna('p4', 92, 70, 30, 8, c)}
+      <g class="pl-cabeca"><g class="pl-orelha"><path d="M92 38 l2 -18 l12 10z" fill="${c}" ${st}/><path d="M104 34 l6 -16 l6 14z" fill="${c}" ${st}/><path d="M95 34 l1 -9 l6 5z" fill="${rosa}"/></g>
+        <circle cx="104" cy="50" r="17" fill="${c}" ${st}/>${P.frajola ? `<ellipse cx="114" cy="56" rx="9" ry="7" fill="${claro}"/>` : ''}
+        <path d="M119 52 l3 2 l-3 2z" fill="${rosa}" stroke="${linha}" stroke-width="1"/><path d="M118 58 q2 2 4 0" fill="none" stroke="${linha}" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M116 56 l12 -2 M116 58 l12 2" stroke="${P.escuro ? '#d9d2c8' : linha}" stroke-width="1.2" opacity=".7"/>${olhoLado(110, 46)}${bochecha(108, 57)}</g>`;
+  }
+  return `<svg class="pet-svg pl" viewBox="0 0 140 110" aria-hidden="true" data-tipo="${tipo}"><g class="pl-tudo">${s}</g></svg>`;
+}
+
+// ---------- Móveis, brinquedos e comidas ----------
+const PET_L = '#4a3426';
+const pS = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`;
+export const PET_ITENS = {
+  caminha: { nome: 'Caminha', grupo: 'movel', w: 110, uso: 'dormir', sobe: 10, svg: pS(110, 44, `<path d="M4 40 q0 -26 20 -26 h62 q20 0 20 26z" fill="#c9705a" stroke="${PET_L}" stroke-width="2"/><ellipse cx="55" cy="32" rx="42" ry="9" fill="#f6d9b8" stroke="${PET_L}" stroke-width="2"/><path d="M16 22 q6 -6 12 0 M82 22 q6 -6 12 0" stroke="#f6d9b8" stroke-width="2" fill="none" opacity=".7"/>`) },
+  almofada: { nome: 'Almofada', grupo: 'movel', w: 80, uso: 'dormir', sobe: 12, svg: pS(80, 26, `<path d="M4 18 q0 -12 14 -12 h44 q14 0 14 12 q0 6 -14 6 h-44 q-14 0 -14 -6z" fill="#8fb3d9" stroke="${PET_L}" stroke-width="2"/><circle cx="40" cy="14" r="2.5" fill="${PET_L}"/><path d="M10 10 l6 4 M70 10 l-6 4" stroke="${PET_L}" stroke-width="1.6"/>`) },
+  casinha: { nome: 'Casinha', grupo: 'movel', w: 104, uso: 'dormir', sobe: 0, frente: true, svg: pS(104, 96, `<path d="M6 44 l46 -38 l46 38z" fill="#b5523b" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/><rect x="14" y="42" width="76" height="52" fill="#e9c38f" stroke="${PET_L}" stroke-width="2"/><path d="M38 94 v-24 q14 -16 28 0 v24z" fill="#5a3b2a" stroke="${PET_L}" stroke-width="2"/><rect x="40" y="48" width="24" height="9" rx="2" fill="#fff6e6" stroke="${PET_L}" stroke-width="1.5"/>`) },
+  arranhador: { nome: 'Arranhador', grupo: 'movel', w: 70, uso: 'arranhar', svg: pS(70, 120, `<rect x="4" y="108" width="62" height="10" rx="3" fill="#a77b58" stroke="${PET_L}" stroke-width="2"/><rect x="27" y="34" width="16" height="76" fill="#d9b98c" stroke="${PET_L}" stroke-width="2"/><path d="M27 44 h16 M27 54 h16 M27 64 h16 M27 74 h16 M27 84 h16 M27 94 h16" stroke="#b58f62" stroke-width="2"/><rect x="6" y="22" width="58" height="14" rx="4" fill="#a77b58" stroke="${PET_L}" stroke-width="2"/><path d="M48 36 v18" stroke="#e85d75" stroke-width="2"/><circle cx="48" cy="58" r="5" fill="#e85d75" stroke="${PET_L}" stroke-width="1.5"/>`) },
+  poleiro: { nome: 'Poleiro', grupo: 'movel', w: 70, uso: 'poleiro', sobe: 84, svg: pS(70, 110, `<rect x="31" y="20" width="8" height="84" fill="#a77b58" stroke="${PET_L}" stroke-width="2"/><rect x="6" y="16" width="58" height="7" rx="3.5" fill="#8a5f3f" stroke="${PET_L}" stroke-width="2"/><path d="M14 104 h42" stroke="${PET_L}" stroke-width="4" stroke-linecap="round"/><path d="M54 16 q8 -10 12 -2 q-6 2 -12 2z" fill="#7fb069"/>`) },
+  agua: { nome: 'Pote de água', grupo: 'movel', w: 54, uso: 'beber', svg: pS(54, 24, `<path d="M4 6 h46 l-5 16 h-36z" fill="#7fa8c9" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/><ellipse cx="27" cy="7" rx="21" ry="4" fill="#bfe3ff" stroke="${PET_L}" stroke-width="1.5"/>`) },
+  planta: { nome: 'Plantinha', grupo: 'movel', w: 56, uso: 'cheirar', svg: pS(56, 90, `<path d="M28 56 q-26 -10 -18 -40 q14 10 18 40z M28 56 q26 -12 20 -44 q-16 12 -20 44z M28 58 q-4 -30 2 -54 q8 26 -2 54z" fill="#6fa55a" stroke="${PET_L}" stroke-width="1.6"/><path d="M12 58 h32 l-4 30 h-24z" fill="#c9705a" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/>`) },
+  bola: { nome: 'Bolinha', grupo: 'brinquedo', w: 26, uso: 'brincar', svg: pS(26, 26, `<circle cx="13" cy="13" r="11" fill="#e85d5d" stroke="${PET_L}" stroke-width="2"/><path d="M4 10 q9 6 18 0" stroke="#fff" stroke-width="2.4" fill="none"/>`) },
+  novelo: { nome: 'Novelo de lã', grupo: 'brinquedo', w: 30, uso: 'brincar', svg: pS(34, 30, `<circle cx="15" cy="15" r="12" fill="#d77fb0" stroke="${PET_L}" stroke-width="2"/><path d="M5 11 q10 -4 18 6 M6 18 q10 -6 18 4 M10 5 q6 10 2 22" stroke="#b85b93" stroke-width="1.6" fill="none"/><path d="M26 20 q6 4 6 8" stroke="#d77fb0" stroke-width="2" fill="none"/>`) },
+  ratinho: { nome: 'Ratinho de pelúcia', grupo: 'brinquedo', w: 38, uso: 'brincar', svg: pS(40, 24, `<path d="M4 20 q-2 -14 14 -14 q12 0 18 12 q-2 4 -8 4z" fill="#9aa0a6" stroke="${PET_L}" stroke-width="2"/><circle cx="16" cy="7" r="4" fill="#f4a3b5" stroke="${PET_L}" stroke-width="1.5"/><circle cx="31" cy="15" r="1.4" fill="${PET_L}"/><path d="M4 18 q-6 2 -2 6" stroke="${PET_L}" stroke-width="1.6" fill="none"/>`) },
+  osso: { nome: 'Ossinho', grupo: 'brinquedo', w: 40, uso: 'brincar', svg: pS(44, 20, `<path d="M10 6 a5 5 0 1 0 -2 8 h28 a5 5 0 1 0 -2 -8z" transform="translate(0 0)" fill="#f6ecd8" stroke="${PET_L}" stroke-width="2"/>`) },
+  cenoura: { nome: 'Cenourinha', grupo: 'brinquedo', w: 36, uso: 'brincar', svg: pS(40, 22, `<path d="M8 6 q24 -2 28 5 q-4 7 -28 5z" fill="#f08a2c" stroke="${PET_L}" stroke-width="2"/><path d="M8 8 l-6 -5 M8 11 l-7 0 M8 14 l-6 5" stroke="#6fa55a" stroke-width="2.4" stroke-linecap="round"/>`) },
+  pena: { nome: 'Varinha de pena', grupo: 'brinquedo', w: 34, uso: 'brincar', svg: pS(36, 40, `<path d="M18 38 q2 -14 0 -22" stroke="${PET_L}" stroke-width="2" fill="none"/><path d="M18 18 q-12 -6 -6 -16 q10 4 6 16z M18 18 q12 -6 6 -16 q-10 4 -6 16z" fill="#7fc4c9" stroke="${PET_L}" stroke-width="1.5"/>`) },
+};
+export const PET_COMIDAS = [
+  { k: 'racao', nome: 'Ração', cor: '#a0663f', para: ['gato', 'cachorro'] },
+  { k: 'peixe', nome: 'Peixinho', cor: '#8fb3d9', para: ['gato'] },
+  { k: 'cenoura', nome: 'Cenoura', cor: '#f08a2c', para: ['coelho', 'cavalo'] },
+  { k: 'maca', nome: 'Maçã', cor: '#e04848', para: ['cavalo', 'coelho', 'passaro'] },
+  { k: 'sementes', nome: 'Sementes', cor: '#e5c46b', para: ['passaro'] },
+  { k: 'petisco', nome: 'Petisco', cor: '#c98a5a', para: ['gato', 'cachorro', 'coelho', 'cavalo', 'passaro'] },
+];
+export function petPote(k) {
+  const f = PET_COMIDAS.find((x) => x.k === k) || PET_COMIDAS[0];
+  const bolinhas = [8, 15, 22, 29, 36, 12, 19, 26, 33].map((x, i) => `<circle cx="${x + 2}" cy="${i < 5 ? 9 : 6}" r="3.6" fill="${f.cor}" stroke="${PET_L}" stroke-width="1"/>`).join('');
+  return pS(48, 26, `<g class="pote-comida">${bolinhas}</g><path d="M3 10 h42 l-5 14 h-32z" fill="#e8e1d6" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/><path d="M8 15 h32" stroke="#e85d75" stroke-width="2"/>`);
+}
+
+// ---------- Sons extras ----------
+let PET_ruido = null;
+function petRuido(ctx) {
+  if (PET_ruido) return PET_ruido;
+  const b = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return (PET_ruido = b);
+}
+export function petSomExtra(tipo) {
+  const ctx = petAudio(); if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  if (tipo === 'mastiga') {
+    for (let i = 0; i < 3; i++) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t0 = t + i * 0.16;
+      s.buffer = petRuido(ctx); f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 900; f.Q.value = 1.2;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+      s.connect(f).connect(g).connect(ctx.destination); s.start(t0); s.stop(t0 + 0.1);
+    }
+  } else if (tipo === 'bolha') petVoz(ctx, { t0: t, dur: 0.08, freqs: [900, 260], tipo: 'sine', filtro: 600, q: 0.7, vol: 0.2 });
+  else if (tipo === 'quica') petVoz(ctx, { t0: t, dur: 0.07, freqs: [300, 140], tipo: 'triangle', filtro: 500, q: 0.7, vol: 0.18 });
+  else if (tipo === 'pega') petVoz(ctx, { t0: t, dur: 0.25, freqs: [660, 990, 1320], tipo: 'triangle', filtro: 1500, q: 0.6, vol: 0.12 });
+}
+
+// ---------- Mundo do bichinho: passeios, comida, móveis, brinquedos e brincadeiras ----------
+export function createPetWorld({ el, chao, salvar, aviso }) {
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
-  const largura = () => el.getBoundingClientRect().width || 80;
-  const limite = () => Math.max(0, window.innerWidth - largura() - 10);
-  function parar(ms) { alvo = null; ateQuando = performance.now() + ms; el.classList.remove('andando'); el.classList.toggle('voando', voa() && y > 4); }
+  let cfg = { ...PET_PADRAO }, ativo = false, raf = 0, ultimo = 0, chaveDesenho = '', chaveItens = '';
+  let x = null, y = 0, dir = 1, modo = 'parado', ate = 0, alvo = null, fase = 0;
+  let mouse = null, jogo = null, editando = false, itensEl = new Map();
+  el.innerHTML = '<span class="pet-frente"></span><span class="pet-lado"></span><span class="pet-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span><span class="pet-balao" aria-hidden="true"></span>';
+  const $f = el.querySelector('.pet-frente'), $l = el.querySelector('.pet-lado'), $balao = el.querySelector('.pet-balao');
+  const voa = () => cfg.tipo === 'passaro';
+  const W = () => el.offsetWidth || 80;
+  const H = () => el.offsetHeight || 80;
+  const escala = () => (window.innerWidth < 640 ? 0.72 : 1);
+  const chaoY = () => Math.max(0, window.innerHeight - chao.getBoundingClientRect().top);
+  const maxX = () => Math.max(0, window.innerWidth - W() - 6);
+  const centro = () => x + W() / 2;
+  const agora = () => performance.now();
+  const barriga = () => Math.max(0, Math.min(100, 100 - ((Date.now() - (cfg.comeuEm || 0)) / 3600000) * 9));
+
+  function setModo(m, ms) { modo = m; if (ms != null) ate = agora() + ms; }
+  function parar(ms = 2500) { alvo = null; setModo('parado', ms); }
+  function irPara(tx, ty, { correr = false, aoChegar = null, dinamico = null } = {}) {
+    alvo = { x: Math.max(0, Math.min(maxX(), tx)), y: voa() ? Math.max(0, ty || 0) : 0, correr, aoChegar, dinamico };
+    setModo(voa() && (alvo.y > 2 || y > 2) ? 'voando' : correr ? 'correndo' : 'andando');
+  }
+  // Para parar com a cabeça junto de um ponto (comida, brinquedo).
+  function xJunto(px) { const w = W(); return px > centro() ? px - w * 0.82 : px - w * 0.18; }
+
+  // ----- desenho -----
+  function desenhar() {
+    const k = cfg.tipo + cfg.cor;
+    if (k === chaveDesenho) return;
+    chaveDesenho = k; $f.innerHTML = petSVG(cfg.tipo, cfg.cor); $l.innerHTML = petLado(cfg.tipo, cfg.cor);
+    el.dataset.tipo = cfg.tipo;
+  }
+  function aplicar() {
+    const lado = ['andando', 'correndo', 'voando', 'comendo', 'arranhando', 'cheirando', 'brincando'].includes(modo) || (voa() && y > 2);
+    el.dataset.modo = modo; el.classList.toggle('de-lado', lado); el.classList.toggle('esq', dir < 0);
+    el.style.left = `${Math.round(x)}px`; el.style.bottom = `${Math.round(chaoY() + y + (modo === 'voando' ? Math.sin(fase) * 5 : 0))}px`;
+  }
+
+  // ----- itens no chão -----
+  function posItem(it) { const d = PET_ITENS[it.k]; const w = d.w * escala(); return { left: (window.innerWidth - w) * it.x, w }; }
+  function desenharItens() {
+    const lista = cfg.itens || [], k = JSON.stringify(lista) + escala() + editando;
+    if (k === chaveItens) return; chaveItens = k;
+    chao.innerHTML = ''; itensEl.clear();
+    for (const it of lista) {
+      const d = PET_ITENS[it.k]; if (!d) continue;
+      const e = document.createElement('div'); e.className = `pet-item item-${it.k}${d.frente ? ' frente' : ''}`; e.dataset.id = it.id;
+      const { left, w } = posItem(it); e.style.left = `${left}px`; e.style.width = `${w}px`;
+      e.innerHTML = d.svg + (editando ? '<button class="pet-item-x" aria-label="Tirar">×</button>' : '');
+      chao.appendChild(e); itensEl.set(it.id, e);
+    }
+    chao.classList.toggle('editando', editando);
+  }
+  // Arrastar para os lados quando estiver arrumando.
+  chao.addEventListener('pointerdown', (ev) => {
+    if (!editando) return;
+    const e = ev.target.closest('.pet-item'); if (!e) return;
+    const id = e.dataset.id;
+    if (ev.target.closest('.pet-item-x')) { salvar({ itens: (cfg.itens || []).filter((i) => i.id !== id) }); return; }
+    ev.preventDefault(); e.setPointerCapture(ev.pointerId); e.classList.add('arrastando');
+    const ox = ev.clientX - e.getBoundingClientRect().left;
+    const mover = (m) => { const w = e.offsetWidth; e.style.left = `${Math.max(0, Math.min(window.innerWidth - w, m.clientX - ox))}px`; };
+    const soltar = () => {
+      e.removeEventListener('pointermove', mover); e.classList.remove('arrastando');
+      const w = e.offsetWidth, fr = Math.max(0, Math.min(1, parseFloat(e.style.left) / Math.max(1, window.innerWidth - w)));
+      salvar({ itens: (cfg.itens || []).map((i) => (i.id === id ? { ...i, x: +fr.toFixed(3) } : i)) });
+    };
+    e.addEventListener('pointermove', mover); e.addEventListener('pointerup', soltar, { once: true }); e.addEventListener('pointercancel', soltar, { once: true });
+  });
+
+  // ----- comportamento sozinho -----
+  function escolher() {
+    if (reduzir.matches) return parar(8000);
+    const r = Math.random(), itens = (cfg.itens || []).filter((i) => PET_ITENS[i.k]);
+    if (barriga() < 25 && r < 0.25) { balao('fome'); return parar(3500); }
+    if (itens.length && r < 0.4) return visitar(itens[Math.floor(Math.random() * itens.length)]);
+    if (cfg.andar && r < 0.82) {
+      const L = maxX(); let nx = Math.random() * L; if (Math.abs(nx - x) < 70) nx = x > L / 2 ? x - 140 : x + 140;
+      return irPara(nx, voa() ? (Math.random() < 0.45 ? 0 : Math.random() * Math.max(0, window.innerHeight * 0.55)) : 0);
+    }
+    if (r < 0.9) return setModo('dormindo', 9000 + Math.random() * 8000);
+    parar(3000 + Math.random() * 5000);
+  }
+  function visitar(it) {
+    const d = PET_ITENS[it.k], e = itensEl.get(it.id); if (!d || !e) return parar(1000);
+    const r = e.getBoundingClientRect(), meio = r.left + r.width / 2;
+    let uso = d.uso;
+    if (uso === 'poleiro' && !voa()) uso = 'cheirar';
+    if (uso === 'arranhar' && cfg.tipo !== 'gato') uso = 'cheirar';
+    const subir = uso === 'dormir' ? (d.sobe || 0) * escala() : uso === 'poleiro' ? (d.sobe || 0) * escala() : 0;
+    const tx = uso === 'dormir' || uso === 'poleiro' ? meio - W() / 2 : xJunto(uso === 'brincar' ? meio : r.left + (meio > centro() ? 0 : r.width));
+    irPara(tx, voa() ? subir : 0, { aoChegar: () => usar(uso, it, e, meio, subir) });
+  }
+  function usar(uso, it, e, meio, subir) {
+    dir = meio >= centro() ? 1 : -1;
+    if (uso === 'dormir' || uso === 'poleiro') { y = subir; return setModo(uso === 'poleiro' ? 'parado' : 'dormindo', uso === 'poleiro' ? 6000 : 14000 + Math.random() * 10000); }
+    if (uso === 'beber') return setModo('comendo', 3000);
+    if (uso === 'arranhar') return setModo('arranhando', 3200);
+    if (uso === 'brincar') {
+      setModo('brincando', 2400);
+      e.classList.remove('rola'); void e.offsetWidth; e.style.setProperty('--rola', `${dir * (30 + Math.random() * 40)}px`); e.classList.add('rola');
+      setTimeout(() => petCoracoes(el, 3), 600); return;
+    }
+    setModo('cheirando', 2200);
+  }
+  function balao(tipo) {
+    $balao.innerHTML = tipo === 'fome' ? petPote((PET_COMIDAS.find((f) => f.para.includes(cfg.tipo)) || PET_COMIDAS[0]).k) : '';
+    el.classList.remove('com-balao'); void el.offsetWidth; el.classList.add('com-balao');
+    clearTimeout(balao.t); balao.t = setTimeout(() => el.classList.remove('com-balao'), 3200);
+  }
+
+  // ----- loop -----
   function passo(t) {
     raf = requestAnimationFrame(passo);
-    const dt = Math.min(0.1, (t - (ultimo || t)) / 1000); ultimo = t;
-    if (!ligado || el.hidden || document.hidden || reduzir.matches) return;
-    if (x === null) x = limite();
-    if (x > limite()) x = limite();
-    if (alvo === null) {
-      if (t < ateQuando) return;
-      const L = limite(); if (L < 60) return;
-      let novo = 10 + Math.random() * (L - 10);
-      if (Math.abs(novo - x) < 60) novo = x > L / 2 ? x - 120 : x + 120;
-      alvo = Math.max(10, Math.min(L, novo));
-      // Passarinho: voa para qualquer altura; às vezes pousa de volta no chão.
-      if (voa()) alvoY = Math.random() < 0.4 ? 0 : Math.random() * Math.max(0, window.innerHeight - largura() - 140);
-      el.dataset.dir = alvo < x ? 'esq' : 'dir'; el.classList.add(voa() ? 'voando' : 'andando');
+    const dt = Math.min(0.05, (t - (ultimo || t)) / 1000); ultimo = t;
+    if (!ativo || document.hidden) return;
+    if (x === null) x = maxX();
+    x = Math.min(x, maxX());
+    fase += dt * 9;
+    if (jogo) jogo.passo(dt, t);
+    if (cfg.seguir && mouse && !jogo && agora() - mouse.t < 15000 && !['comendo', 'brincando', 'arranhando'].includes(modo)) {
+      const tx = mouse.x - W() / 2, ty = voa() ? Math.max(0, window.innerHeight - mouse.y - chaoY() - H() / 2) : 0;
+      const dist = Math.hypot(tx - x, ty - y);
+      if (dist > 26) irPara(tx, ty, { correr: dist > 220 });
+      else if (alvo && !alvo.aoChegar) { dir = mouse.x >= centro() ? 1 : -1; parar(800); }
     }
-    const vel = voa() ? 130 : 46, d = alvo - x;
-    if (voa()) {
-      const dist = Math.hypot(d, alvoY - y) || 1, k = Math.min(1, (vel * dt) / dist);
-      x += d * k; y += (alvoY - y) * k; fase += dt * 9;
-      el.style.left = `${Math.round(x)}px`; el.style.bottom = `${Math.round(16 + y + (y > 4 ? Math.sin(fase) * 6 : 0))}px`;
-      if (dist < 2) { el.style.bottom = `${Math.round(16 + y)}px`; parar(y < 4 ? 2500 + Math.random() * 5000 : 1200 + Math.random() * 2500); }
-      return;
+    if (alvo) {
+      if (alvo.dinamico) { const p = alvo.dinamico(); if (!p) { alvo = null; parar(1500); } else { alvo.x = Math.max(0, Math.min(maxX(), p.x)); alvo.y = voa() ? Math.max(0, p.y || 0) : 0; } }
+      if (alvo) {
+        const vel = modo === 'voando' ? (alvo.correr ? 240 : 150) : alvo.correr ? 190 : 58;
+        const dx = alvo.x - x, dy = alvo.y - y, dist = Math.hypot(dx, dy);
+        if (Math.abs(dx) > 1.5) dir = dx > 0 ? 1 : -1;
+        if (voa()) modo = dist < 2 && alvo.y < 1 ? modo : 'voando';
+        else modo = alvo.correr ? 'correndo' : 'andando';
+        if (dist <= vel * dt || dist < 1.5) {
+          x = alvo.x; y = alvo.y; const cb = alvo.aoChegar, din = alvo.dinamico; alvo = null;
+          if (cb) cb(); else if (!din) parar(voa() && y > 2 ? 1500 : 2500 + Math.random() * 6000);
+          else setModo('parado', 0);
+        } else { x += (dx / dist) * vel * dt; y += (dy / dist) * vel * dt; }
+      }
+    } else if (agora() > ate && !jogo) {
+      if (modo === 'dormindo' || modo !== 'parado') { const estava = modo; setModo('parado', 1200 + Math.random() * 2000); if (estava === 'dormindo' && !voa()) y = 0; }
+      else escolher();
     }
-    const mov = Math.sign(d) * Math.min(Math.abs(d), vel * dt);
-    x += mov; el.style.left = `${Math.round(x)}px`;
-    if (Math.abs(alvo - x) < 1) parar(2500 + Math.random() * 6500);
+    if (!alvo && voa() && y > 2 && modo === 'parado' && agora() > ate) irPara(x, 0);
+    aplicar();
   }
+  // Seguir: mouse (movimento) e toque (onde tocar).
+  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, t: agora() }; }, { passive: true });
+  window.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && !e.target.closest('.pet, dialog, button, input, a')) mouse = { x: e.clientX, y: e.clientY, t: agora() }; }, { passive: true });
+  document.addEventListener('mouseleave', () => { mouse = null; });
+
+  // Carinho
+  el.addEventListener('click', () => {
+    if (cfg.som) petSom(cfg.tipo);
+    if (modo === 'dormindo') { if (!voa()) y = Math.min(y, y); }
+    alvo = null; setModo('parado', 2600);
+    el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz');
+    clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove('feliz'), 900);
+    petCoracoes(el); navigator.vibrate?.(10);
+  });
+
+  // ----- brincadeiras -----
+  function fimJogo(msg) { if (jogo) { jogo.limpar?.(); jogo = null; } alvo = null; parar(2500); if (msg) aviso?.(msg); }
+  function comemorar() { if (cfg.som) petSom(cfg.tipo); petSomExtra('pega'); el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz'); setTimeout(() => el.classList.remove('feliz'), 900); petCoracoes(el); }
+  function bola() {
+    const b = document.createElement('div'); b.className = 'pet-bola'; b.innerHTML = PET_ITENS.bola.svg; document.body.appendChild(b);
+    const daEsq = centro() > window.innerWidth / 2;
+    const o = { x: daEsq ? -20 : window.innerWidth + 20, y: window.innerHeight * 0.35, vx: (daEsq ? 1 : -1) * (320 + Math.random() * 220), vy: 120, t0: agora(), quiques: 0 };
+    jogo = {
+      limpar: () => b.remove(),
+      passo(dt) {
+        o.vy -= 1100 * dt; o.x += o.vx * dt; o.y += o.vy * dt;
+        if (o.y <= 0) { o.y = 0; if (Math.abs(o.vy) > 80) { o.vy = -o.vy * 0.62; o.quiques++; if (cfg.som) petSomExtra('quica'); } else o.vy = 0; o.vx *= 0.86; }
+        if (o.y === 0) o.vx *= Math.pow(0.4, dt);
+        if (o.x < 4 || o.x > window.innerWidth - 30) { o.vx = -o.vx * 0.7; o.x = Math.max(4, Math.min(window.innerWidth - 30, o.x)); }
+        b.style.transform = `translate(${o.x}px, ${-(chaoY() + o.y)}px) rotate(${o.x * 2}deg)`;
+        const perto = Math.abs(o.x + 12 - (dir > 0 ? x + W() * 0.85 : x + W() * 0.15)) < 26 && Math.abs(o.y - y) < (voa() ? 40 : 30);
+        if (perto && agora() - o.t0 > 500) { fimJogo(); comemorar(); return; }
+        if (agora() - o.t0 > 14000) { fimJogo(); return; }
+        if (!alvo || !alvo.dinamico) irPara(0, 0, { correr: true, dinamico: () => (jogo ? { x: xJunto(o.x + 12), y: o.y } : null) });
+      },
+    };
+  }
+  function cacar() {
+    const laser = cfg.tipo === 'gato', b = document.createElement('div');
+    b.className = laser ? 'pet-laser' : 'pet-borboleta';
+    if (!laser) b.innerHTML = '<svg viewBox="0 0 40 30"><g class="asa-b"><path d="M20 15 q-14 -16 -18 -6 q2 10 18 6z M20 15 q-12 12 -14 8 q0 -6 14 -8z" fill="#f2a7b8" stroke="#4a3426" stroke-width="1.5"/></g><g class="asa-b d"><path d="M20 15 q14 -16 18 -6 q-2 10 -18 6z M20 15 q12 12 14 8 q0 -6 -14 -8z" fill="#f2a7b8" stroke="#4a3426" stroke-width="1.5"/></g><path d="M20 8 v16" stroke="#4a3426" stroke-width="2.4" stroke-linecap="round"/></svg>';
+    document.body.appendChild(b);
+    const o = { x: centro() + dir * 120, y: laser ? 2 : 60, tx: 0, ty: 0, t0: agora(), troca: 0 };
+    const novoPonto = () => { o.tx = 20 + Math.random() * (window.innerWidth - 60); o.ty = laser ? 2 : 20 + Math.random() * Math.min(260, window.innerHeight * 0.4); o.troca = agora() + 700 + Math.random() * 1300; };
+    novoPonto();
+    jogo = {
+      limpar: () => b.remove(),
+      passo(dt, t) {
+        if (agora() > o.troca) novoPonto();
+        const k = Math.min(1, dt * (laser ? 4.5 : 2.2)); o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k;
+        const wob = laser ? 0 : Math.sin(t / 140) * 6;
+        b.style.transform = `translate(${o.x}px, ${-(chaoY() + o.y + wob)}px)`;
+        if (agora() - o.t0 > 11000) {
+          const px = o.x; fimJogo(); irPara(xJunto(px), 0, { correr: true, aoChegar: () => { dir = px >= centro() ? 1 : -1; comemorar(); parar(2500); } }); return;
+        }
+        if (!alvo || !alvo.dinamico) irPara(0, 0, { correr: true, dinamico: () => (jogo ? { x: xJunto(o.x), y: voa() ? o.y : 0 } : null) });
+      },
+    };
+  }
+  function bolhas() {
+    let estouradas = 0, criadas = 0; const els = new Set();
+    const criar = () => {
+      if (!jogo || criadas >= 14) return; criadas++;
+      const b = document.createElement('button'); b.className = 'pet-bolha'; b.setAttribute('aria-label', 'Estourar bolha');
+      const tam = 34 + Math.random() * 30, bx = 10 + Math.random() * (window.innerWidth - tam - 20);
+      b.style.cssText = `left:${bx}px;bottom:${chaoY()}px;width:${tam}px;height:${tam}px;--sobe:${window.innerHeight * (0.55 + Math.random() * 0.35)}px;--dx:${(Math.random() - 0.5) * 120}px;animation-duration:${6 + Math.random() * 3}s`;
+      b.onpointerdown = (ev) => { ev.stopPropagation(); estourar(b); };
+      b.addEventListener('animationend', () => { b.remove(); els.delete(b); });
+      document.body.appendChild(b); els.add(b);
+      if (!voa() && Math.random() < 0.6) irPara(xJunto(bx), 0, { correr: true, aoChegar: () => { el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz'); parar(800); } });
+      else if (voa()) irPara(bx - W() / 2, 120 + Math.random() * 120, { correr: true });
+    };
+    const estourar = (b) => {
+      if (b.classList.contains('pop')) return; b.classList.add('pop'); estouradas++; if (cfg.som) petSomExtra('bolha');
+      setTimeout(() => { b.remove(); els.delete(b); }, 250);
+    };
+    const iv = setInterval(criar, 550);
+    jogo = { limpar: () => { clearInterval(iv); }, passo() {} };
+    setTimeout(() => { if (!jogo) return; const n = estouradas; fimJogo(); setTimeout(() => els.forEach((b) => b.remove()), 4000);
+      aviso?.(n ? `Você estourou ${n} bolha${n > 1 ? 's' : ''}! ${n >= 10 ? 'Recorde de diversão!' : ''}` : 'As bolhas foram embora voando.'); comemorar(); }, 12000);
+  }
+
+  // ----- comida -----
+  function darComida(k) {
+    if (jogo) fimJogo();
+    const f = PET_COMIDAS.find((c) => c.k === k) || PET_COMIDAS[0];
+    const p = document.createElement('div'); p.className = 'pet-pote'; p.innerHTML = petPote(f.k);
+    const w = 48 * escala(); let px = centro() + dir * (130 + Math.random() * 80);
+    if (px < 20 || px > window.innerWidth - w - 20) px = centro() - dir * 150;
+    px = Math.max(10, Math.min(window.innerWidth - w - 10, px));
+    p.style.left = `${px}px`; p.style.width = `${w}px`; chao.appendChild(p);
+    const meio = px + w / 2;
+    setTimeout(() => irPara(xJunto(meio), 0, { correr: true, aoChegar: () => {
+      dir = meio >= centro() ? 1 : -1; setModo('comendo', 4200); p.classList.add('comendo');
+      if (cfg.som) { petSomExtra('mastiga'); setTimeout(() => petSomExtra('mastiga'), 900); setTimeout(() => petSomExtra('mastiga'), 1900); }
+      setTimeout(() => { p.classList.add('vazio'); comemorar(); salvar({ comeuEm: Date.now() }); setTimeout(() => p.remove(), 900); }, 4200);
+    } }), 450);
+  }
+
+  // ----- API -----
+  if (!raf) raf = requestAnimationFrame(passo);
+  window.addEventListener('resize', () => { chaveItens = ''; desenharItens(); });
   return {
-    ligar(sim) {
-      if (sim === ligado) return; ligado = sim;
-      if (sim) { el.style.right = 'auto'; if (x === null) x = limite(); el.style.left = `${Math.round(x)}px`; parar(1500); if (!raf) raf = requestAnimationFrame(passo); }
-      else { parar(0); el.style.left = ''; el.style.right = ''; el.style.bottom = ''; x = null; y = 0; alvoY = 0; }
+    atualizar(novo, visivel) {
+      const tipoAntes = cfg.tipo; cfg = { ...PET_PADRAO, ...novo };
+      ativo = !!visivel; el.hidden = !ativo; chao.hidden = !ativo;
+      if (!ativo) { if (jogo) fimJogo(); return; }
+      if (tipoAntes !== cfg.tipo) { y = 0; alvo = null; parar(800); }
+      desenhar(); desenharItens();
     },
-    pausar(ms = 2200) { if (ligado) parar(ms); },
-    // Trocou de bicho: quem não voa volta para o chão.
-    pousar() { y = 0; alvoY = 0; el.style.bottom = ''; if (ligado) parar(800); },
+    barriga, darComida,
+    brincar(k) { if (jogo) fimJogo(); ({ bola, cacar, bolhas })[k]?.(); },
+    arrumar(sim) { editando = sim; chaveItens = ''; desenharItens(); },
+    get editando() { return editando; },
   };
 }

@@ -383,7 +383,6 @@ button:disabled { opacity: .55; cursor: progress; }
 .pettipo .pet-tudo, .pettipo .pet-olhos, .pettipo .pet-rabo { animation: none; }
 .pettipo[aria-pressed="true"] { border-color: var(--ink); background: var(--soft); box-shadow: inset 0 0 0 1px var(--ink); }
 .petaj .swt { margin-top: 12px; }
-@media (max-width: 640px) { .pet { width: 64px; height: 66px; right: 10px; bottom: 10px; } }
 .petaj .pal { grid-template-columns: repeat(8, 1fr); max-width: 420px; }
 /* Passeio */
 .pet.andando .pet-tudo { animation: petAnda .46s ease-in-out infinite; }
@@ -413,3 +412,137 @@ button:disabled { opacity: .55; cursor: progress; }
 @keyframes petBateE { from { transform: rotate(25deg); } to { transform: rotate(-40deg); } }
 @keyframes petBateD { from { transform: rotate(-25deg); } to { transform: rotate(40deg); } }
 .pettipos { grid-template-columns: repeat(5, 1fr); }
+
+/* ======== Mundo do bichinho ======== */
+.pet { transition: none; right: auto; left: auto; }
+.pet-frente, .pet-lado { position: absolute; left: 0; right: 0; bottom: 0; display: block; }
+.pet-frente { top: 0; }
+.pet-lado { display: none; left: -14%; right: -14%; }
+.pet-lado .pet-svg { height: auto; }
+.pet.de-lado .pet-lado { display: block; } .pet.de-lado .pet-frente { display: none; }
+.pet.esq .pet-lado .pet-svg { transform: scaleX(-1); }
+.pl g { transform-box: fill-box; }
+.pl-perna { transform-origin: 50% 6%; }
+.pl-tudo { transform-origin: 50% 100%; }
+.pl-cabeca { transform-origin: 15% 85%; }
+.pl-rabo { transform-box: fill-box; transform-origin: 100% 100%; animation: plRabo 1.6s ease-in-out infinite; }
+.pl-asa { transform-origin: 85% 25%; }
+/* andar: pernas em diagonal, corpo e cabeça balançam */
+[data-modo="andando"] .p1, [data-modo="andando"] .p4 { animation: plA .58s ease-in-out infinite; }
+[data-modo="andando"] .p2, [data-modo="andando"] .p3 { animation: plB .58s ease-in-out infinite; }
+[data-modo="andando"] .pl-tudo { animation: plBob .29s ease-in-out infinite alternate; }
+[data-modo="andando"] .pl-cabeca { animation: plCab .58s ease-in-out infinite; }
+[data-modo="correndo"] .p1, [data-modo="correndo"] .p3 { animation: plA2 .32s ease-in-out infinite; }
+[data-modo="correndo"] .p2, [data-modo="correndo"] .p4 { animation: plB2 .32s ease-in-out infinite; }
+[data-modo="correndo"] .p3, [data-modo="correndo"] .p4 { animation-delay: -.04s; }
+[data-modo="correndo"] .pl-tudo { animation: plGalope .32s ease-in-out infinite; }
+[data-modo="correndo"] .pl-rabo { animation-duration: .4s; }
+@keyframes plA { 0%, 100% { transform: rotate(24deg); } 50% { transform: rotate(-24deg); } }
+@keyframes plB { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(24deg); } }
+@keyframes plA2 { 0%, 100% { transform: rotate(40deg); } 50% { transform: rotate(-34deg); } }
+@keyframes plB2 { 0%, 100% { transform: rotate(-34deg); } 50% { transform: rotate(40deg); } }
+@keyframes plBob { from { transform: translateY(0); } to { transform: translateY(-3%); } }
+@keyframes plGalope { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-8%) rotate(-4deg); } 65% { transform: translateY(-2%) rotate(3deg); } }
+@keyframes plCab { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes plRabo { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+/* coelho pula */
+[data-tipo="coelho"][data-modo="andando"] .pl-tudo, [data-tipo="coelho"][data-modo="correndo"] .pl-tudo { animation: plPulo .5s cubic-bezier(.3,.6,.4,1) infinite; }
+[data-tipo="coelho"][data-modo="correndo"] .pl-tudo { animation-duration: .36s; }
+[data-tipo="coelho"][data-modo] .p1, [data-tipo="coelho"][data-modo] .p3 { animation: plPata .5s ease-in-out infinite; transform-origin: 80% 50%; }
+[data-tipo="coelho"][data-modo] .p2, [data-tipo="coelho"][data-modo] .p4 { animation: plB .5s ease-in-out infinite; }
+[data-tipo="coelho"]:not([data-modo="andando"]):not([data-modo="correndo"]) .pl-perna { animation: none; }
+@keyframes plPulo { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 15% { transform: translateY(0) scale(.96, 1.04); } 45% { transform: translateY(-22%) rotate(-6deg); } 80% { transform: translateY(0) rotate(2deg); } }
+@keyframes plPata { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-30deg); } 60% { transform: rotate(10deg); } }
+/* cavalo trota com a cabeça */
+[data-tipo="cavalo"][data-modo="andando"] .pl-cabeca { animation: plCabCav .58s ease-in-out infinite; transform-origin: 0% 100%; }
+@keyframes plCabCav { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg) translateY(2%); } }
+/* passarinho: pulinhos no chão, asas batendo no ar */
+[data-tipo="passaro"][data-modo="andando"] .pl-tudo, [data-tipo="passaro"][data-modo="correndo"] .pl-tudo { animation: plPuloP .3s ease-in-out infinite; }
+[data-tipo="passaro"] .pl-perna { animation: none !important; }
+@keyframes plPuloP { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10%); } }
+[data-tipo="passaro"][data-modo="voando"] .pl-asa, .pet.de-lado[data-tipo="passaro"]:not([data-modo="andando"]) .pl-asa { animation: plAsa .15s ease-in-out infinite alternate; }
+[data-tipo="passaro"][data-modo="voando"] .pl-perna { transform: scaleY(.45); transform-origin: 50% 0; }
+[data-tipo="passaro"][data-modo="voando"] .pl-tudo { transform: rotate(-6deg); }
+@keyframes plAsa { from { transform: rotate(30deg) scaleY(.8); } to { transform: rotate(-55deg) scaleY(1.1); } }
+/* comer, cheirar, arranhar, brincar */
+[data-modo="comendo"] .pl-cabeca { animation: plCome .34s ease-in-out infinite alternate; }
+[data-tipo="cavalo"][data-modo="comendo"] .pl-cabeca { animation-name: plComeCav; transform-origin: 0% 100%; }
+[data-tipo="passaro"][data-modo="comendo"] .pl-cabeca { animation: plBica .22s ease-in-out infinite alternate; }
+@keyframes plCome { from { transform: rotate(24deg) translateY(10%); } to { transform: rotate(32deg) translateY(14%); } }
+@keyframes plComeCav { from { transform: rotate(40deg); } to { transform: rotate(48deg); } }
+@keyframes plBica { from { transform: rotate(10deg); } to { transform: rotate(45deg) translateY(10%); } }
+[data-modo="cheirando"] .pl-cabeca { animation: plCheira .25s ease-in-out infinite alternate; }
+@keyframes plCheira { from { transform: rotate(14deg); } to { transform: rotate(18deg) translateX(2%); } }
+[data-modo="arranhando"] .pl-tudo { transform: rotate(-28deg); transform-origin: 30% 100%; }
+[data-modo="arranhando"] .p2, [data-modo="arranhando"] .p4 { animation: plArranha .2s ease-in-out infinite alternate; }
+@keyframes plArranha { from { transform: rotate(-60deg); } to { transform: rotate(-95deg); } }
+[data-modo="brincando"] .pl-tudo { animation: plBote .6s cubic-bezier(.3,.7,.4,1) 3; }
+@keyframes plBote { 0%, 100% { transform: none; } 20% { transform: scale(1.06, .9); } 50% { transform: translate(6%, -12%) rotate(-8deg); } }
+/* dormindo e balão */
+.pet[data-modo="dormindo"] .pet-olhos { animation: none; transform: scaleY(.1); }
+.pet[data-modo="dormindo"] .pet-tudo { animation-duration: 4.5s; }
+.pet-zzz { position: absolute; right: -4px; top: -8px; display: none; font-style: italic; color: var(--muted); font-weight: 600; pointer-events: none; }
+.pet[data-modo="dormindo"] .pet-zzz { display: block; }
+.pet-zzz i { position: absolute; font-style: normal; opacity: 0; animation: zzz 3s ease-out infinite; font-size: 14px; }
+.pet-zzz i:nth-child(2) { animation-delay: 1s; font-size: 17px; } .pet-zzz i:nth-child(3) { animation-delay: 2s; font-size: 21px; }
+@keyframes zzz { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(14px, -34px); opacity: 0; } }
+.pet-balao { position: absolute; left: 50%; bottom: 100%; width: 46px; height: 40px; margin-left: -23px; background: var(--bg); border: 1.5px solid var(--line); border-radius: 18px; padding: 6px 5px; display: none; box-shadow: var(--shadow); }
+.pet-balao::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 10px; height: 10px; margin-left: -5px; background: var(--bg); border-right: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); transform: rotate(45deg); }
+.pet.com-balao .pet-balao { display: block; animation: entra .3s cubic-bezier(.2,.9,.3,1.3) both; }
+.pet-balao svg { width: 100%; height: 100%; }
+/* chão, móveis e brinquedos */
+.pet-chao { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); height: 0; z-index: 39; pointer-events: none; }
+.pet { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.pet-item { position: absolute; bottom: 0; }
+.pet-item > svg, .pet-pote > svg, .pet-bola > svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pet-item.frente { z-index: 2; }
+.pet-item.rola { animation: rola 1.3s cubic-bezier(.2,.7,.3,1); }
+@keyframes rola { 50% { transform: translateX(var(--rola)) rotate(calc(var(--rola) * 4)); } }
+.pet-chao.editando { z-index: 45; }
+.pet-chao.editando .pet-item { pointer-events: auto; cursor: grab; outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 10px; touch-action: none; }
+.pet-item.arrastando { cursor: grabbing; transform: translateY(-6px); }
+.pet-item-x { position: absolute; top: -14px; right: -14px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--neg); color: #fff; font-size: 18px; line-height: 1; box-shadow: var(--shadow); }
+.pet-edit { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); z-index: 46; display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--bg); padding: 8px 8px 8px 18px; border-radius: 999px; box-shadow: var(--shadow); max-width: calc(100vw - 20px); font-size: 14px; }
+.pet-edit .btn.pri { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+.pet-pote { position: absolute; bottom: 0; animation: poteCai .5s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes poteCai { from { transform: translateY(-240px); opacity: 0; } 30% { opacity: 1; } }
+.pet-pote.comendo .pote-comida { animation: comida 4.2s linear forwards; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes comida { to { transform: scaleY(.15); opacity: .4; } }
+.pet-pote.vazio { transition: opacity .8s; opacity: 0; }
+/* brincadeiras */
+.pet-bola { position: fixed; left: 0; top: 100%; width: 26px; z-index: 41; pointer-events: none; margin-top: -26px; }
+.pet-laser { position: fixed; left: 0; top: 100%; margin-top: -12px; width: 12px; height: 12px; border-radius: 50%; background: #ff2a2a; box-shadow: 0 0 10px 5px rgba(255, 40, 40, .55); z-index: 41; pointer-events: none; }
+.pet-borboleta { position: fixed; left: 0; top: 100%; margin-top: -30px; width: 36px; z-index: 41; pointer-events: none; }
+.pet-borboleta svg { width: 100%; display: block; overflow: visible; }
+.asa-b { transform-box: fill-box; transform-origin: 100% 50%; animation: borb .18s ease-in-out infinite alternate; } .asa-b.d { transform-origin: 0% 50%; }
+@keyframes borb { to { transform: scaleX(.3); } }
+.pet-bolha { position: fixed; z-index: 42; border-radius: 50%; border: 1.5px solid rgba(120, 170, 210, .7); padding: 0; cursor: pointer;
+  background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.95) 0 10%, rgba(255,255,255,0) 22%), radial-gradient(circle at 50% 50%, rgba(191,227,255,.15), rgba(160,200,255,.35) 70%, rgba(242,167,184,.45));
+  animation: bolha linear forwards; }
+@keyframes bolha { 0% { transform: translate(0, 0) scale(.3); } 10% { transform: translate(0, -20px) scale(1); } 50% { transform: translate(calc(var(--dx) * .6), calc(var(--sobe) * -.5)) scale(1.04); } 100% { transform: translate(var(--dx), calc(var(--sobe) * -1)) scale(.96); opacity: .2; } }
+.pet-bolha.pop { animation: pop .25s ease-out forwards !important; }
+@keyframes pop { to { transform: scale(1.6); opacity: 0; } }
+/* Cantinho (pop-up) */
+.barriga { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 0 22px 12px; font-size: 14px; color: var(--muted); }
+.barriga .bb { height: 8px; background: var(--soft); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+.barriga .bb i { display: block; height: 100%; background: var(--ok); border-radius: 999px; transition: width .6s; }
+.barriga .bb i.fome { background: var(--extra); }
+.ccs { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.cc { display: grid; justify-items: center; align-content: start; gap: 3px; border: 1px solid var(--line); background: none; border-radius: 16px; padding: 12px 8px 10px; color: var(--ink); text-align: center; }
+.cc:hover { border-color: var(--muted); background: var(--soft); }
+.cc-i { height: 56px; width: 76px; display: grid; place-items: center; }
+.cc-i svg { max-width: 100%; max-height: 100%; width: auto; height: 100%; }
+.cc b { font-weight: 500; font-size: 15px; } .cc small { font-size: 12px; color: var(--muted); }
+.cant-arr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.cant .swt + .swt { margin-top: 10px; }
+/* espaço para o bichinho não cobrir o fim da página */
+body:has(.pet:not([hidden])) .page { padding-bottom: 170px; }
+@media (max-width: 640px) {
+  .pet { width: 62px; height: 64px; }
+  .pet-lado { left: -12%; right: -12%; }
+  .ccs { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cc { padding: 10px 4px 8px; } .cc-i { height: 44px; width: 60px; } .cc b { font-size: 13px; }
+  body:has(.pet:not([hidden])) .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .pet-edit { top: auto; bottom: calc(120px + env(safe-area-inset-bottom)); font-size: 13px; }
+  .barriga { padding: 0 16px 10px; }
+}

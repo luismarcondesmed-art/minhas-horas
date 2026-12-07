@@ -22,6 +22,7 @@
       </nav>
       <div class="tools">
         <button class="conta" id="btnConta" hidden></button>
+        <button class="icon" id="btnCant" aria-label="Cantinho do bichinho" title="Cantinho do bichinho" hidden><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="7" cy="9" rx="2.2" ry="2.8"/><ellipse cx="12" cy="6.5" rx="2.2" ry="2.8"/><ellipse cx="17" cy="9" rx="2.2" ry="2.8"/><ellipse cx="4.6" cy="14" rx="1.9" ry="2.4"/><path d="M12 11.5c-3.2 0-6 4.6-6 6.6 0 1.6 1.5 2.4 3 2.1 1.1-.2 2-.7 3-.7s1.9.5 3 .7c1.5.3 3-.5 3-2.1 0-2-2.8-6.6-6-6.6z"/></svg></button>
         <button class="icon" id="btnTema" aria-label="Alternar modo claro e escuro"></button>
         <button class="icon" id="btnAjustes" aria-label="Ajustes">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
@@ -36,8 +37,11 @@
   <dialog class="dlg" id="dlgAjustes" aria-labelledby="ajTit"></dialog>
   <dialog class="dlg" id="dlgNovo" aria-labelledby="nvTit"></dialog>
   <dialog class="dlg sm" id="dlgAtv" aria-labelledby="atTit"></dialog>
+  <dialog class="dlg cant" id="dlgCant" aria-labelledby="cantTit"></dialog>
 
+  <div class="pet-chao" id="petChao" hidden></div>
   <button class="pet" id="pet" hidden></button>
+  <div class="pet-edit" id="petEdit" hidden><span>Arraste para os lados para arrumar. Toque no × para tirar.</span><button class="btn pri" id="petEditOk">Pronto</button></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="js/app.js"></script>
