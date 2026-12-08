@@ -51,7 +51,7 @@ export function petSVG(tipo, cor, raca) {
     <ellipse cx="${60 - dx - 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/><ellipse cx="${60 + dx + 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/>`;
   const corpo = `<g class="pet-barriga"><ellipse class="pet-corpo" cx="60" cy="96" rx="27" ry="19" fill="${c}" stroke="${linha}" stroke-width="2"/>
     <ellipse cx="60" cy="100" rx="15" ry="11" fill="${claro}"/>
-    <ellipse cx="47" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/><ellipse cx="73" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/></g>`;
+    <ellipse class="pet-pe pe-e" cx="47" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/><ellipse class="pet-pe pe-d" cx="73" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/></g>`;
   let atras = '', orelhas = '', cabeca = '', rosto = '';
   const st = `stroke="${linha}" stroke-width="2" stroke-linejoin="round"`;
   if (tipo === 'cachorro') {
@@ -82,7 +82,7 @@ export function petSVG(tipo, cor, raca) {
       <path d="M53 40 q2 -10 7 -7 q4 -7 7 2z" fill="${c}"/>
       <g class="pet-cabeca">${olhos(60, 12).replace(/cy="(\d+(?:\.\d+)?)" rx="5" ry="3"/g, 'cy="$1" rx="4" ry="2.5"')}
         <path d="M54 67 l6 9 l6 -9z" fill="${bico}" stroke="${linha}" stroke-width="1.6" stroke-linejoin="round"/></g>
-      <path d="M52 101 v8 m-4 0 h8 M68 101 v8 m-4 0 h8" stroke="${bico}" stroke-width="2.4" stroke-linecap="round"/>
+      <path class="pet-pe" d="M52 101 v8 m-4 0 h8 M68 101 v8 m-4 0 h8" stroke="${bico}" stroke-width="2.4" stroke-linecap="round"/>
     </g></svg>`;
   } else if (tipo === 'cavalo') {
     atras = `<path class="pet-rabo" d="M84 92 q18 2 12 26 q-8 -6 -14 -16z" fill="${fundo}" ${st}/>`;
@@ -277,7 +277,7 @@ export function petCaoFrente(cor, raca) {
   if (M.includes('pintas')) for (let i = 0; i < 7; i++) corpo += `<circle cx="${(40 + sem() * 40).toFixed(1)}" cy="${(86 + sem() * 20).toFixed(1)}" r="${(1.6 + sem() * 2.2).toFixed(1)}" fill="#1c1817"/>`;
   if (R.pelo === 'pompom') corpo += `<circle cx="44" cy="110" r="7" fill="${c}" ${st}/><circle cx="76" cy="110" r="7" fill="${c}" ${st}/>`;
   const pata = M.includes('husky') || M.includes('colar') || M.includes('listraBranca') ? K.branco : c;
-  corpo += `<ellipse cx="47" cy="112" rx="7" ry="4.5" fill="${pata}" ${st}/><ellipse cx="73" cy="112" rx="7" ry="4.5" fill="${pata}" ${st}/></g>`;
+  corpo += `<ellipse class="pet-pe pe-e" cx="47" cy="112" rx="7" ry="4.5" fill="${pata}" ${st}/><ellipse class="pet-pe pe-d" cx="73" cy="112" rx="7" ry="4.5" fill="${pata}" ${st}/></g>`;
   // orelhas (coordenadas da orelha esquerda; a direita é espelhada)
   const ore = {
     caida: `<path d="M33 42 q-14 4 -10 28 q2 8 10 4 q4 -14 6 -26z" fill="${fundo}" ${st}/>`,
@@ -541,6 +541,205 @@ export function petSomExtra(tipo) {
   else if (tipo === 'pega') petVoz(ctx, { t0: t, dur: 0.25, freqs: [660, 990, 1320], tipo: 'triangle', filtro: 1500, q: 0.6, vol: 0.12 });
 }
 
+// ---------- Efeitos engraçados por situação (sintetizados na hora, cada vez um pouco diferente) ----------
+// Camada: [tipo, início s, duração s, freq inicial, freq final, volume, extra]
+// tipos: s seno, t triângulo, q quadrada, w serra, n ruído passa-faixa, h ruído agudo, l ruído grave, k batida (seno que despenca)
+// extra: { v: vibrato Hz-profundidade, vf: vibrato velocidade, q: filtro, f: filtro da onda, cur: 'lin' para rampa linear }
+const PET_C = (tp, t, d, f0, f1, vol, x) => [tp, t, d, f0, f1 ?? f0, vol ?? 0.1, x || {}];
+const PET_seq = (n, passo, fn) => Array.from({ length: n }, (_, i) => fn(i, i * passo)).flat();
+export const PET_SONS = {
+  // pegar no colo
+  uepa: [PET_C('t', 0, 0.16, 420, 900, 0.12), PET_C('s', 0.12, 0.12, 900, 1300, 0.08)],
+  opa: [PET_C('s', 0, 0.08, 600, 600, 0.12), PET_C('s', 0.09, 0.12, 800, 820, 0.12)],
+  ploc: [PET_C('s', 0, 0.05, 1200, 350, 0.18), PET_C('n', 0, 0.03, 2500, 2500, 0.05, { q: 2 })],
+  surpreso: [PET_C('t', 0, 0.22, 500, 1100, 0.1, { v: 30, vf: 9 })],
+  apito: [PET_C('q', 0, 0.09, 1500, 1800, 0.05, { f: 2000 }), PET_C('q', 0.1, 0.09, 1400, 1100, 0.05, { f: 2000 })],
+  vuup: [PET_C('s', 0, 0.18, 200, 700, 0.14), PET_C('h', 0, 0.15, 3000, 6000, 0.03)],
+  hup: [PET_C('w', 0, 0.09, 220, 330, 0.07, { f: 800 }), PET_C('n', 0, 0.06, 900, 900, 0.04, { q: 1 })],
+  pluc: [PET_C('s', 0, 0.04, 300, 900, 0.16), PET_C('s', 0.04, 0.05, 900, 500, 0.08)],
+  // sendo arrastado rápido
+  vush: [PET_C('n', 0, 0.28, 500, 2200, 0.07, { q: 1.6 })],
+  vushAgudo: [PET_C('n', 0, 0.22, 1600, 5000, 0.05, { q: 2 })],
+  uiii: [PET_C('t', 0, 0.5, 900, 1300, 0.08, { v: 120, vf: 11 })],
+  ventania: [PET_C('l', 0, 0.45, 300, 900, 0.08, { q: 1 }), PET_C('n', 0.05, 0.35, 1200, 600, 0.04, { q: 3 })],
+  zum: [PET_C('w', 0, 0.3, 120, 260, 0.05, { f: 600 })],
+  swish2: [PET_C('n', 0, 0.12, 800, 3000, 0.06, { q: 2 }), PET_C('n', 0.14, 0.12, 900, 3500, 0.06, { q: 2 })],
+  apitoMole: [PET_C('s', 0, 0.45, 700, 1100, 0.08, { v: 60, vf: 6, cur: 'lin' })],
+  fiu: [PET_C('s', 0, 0.2, 1800, 2600, 0.06), PET_C('s', 0.2, 0.15, 2600, 1900, 0.05)],
+  // soltar / arremessar
+  iupii: [PET_C('t', 0, 0.18, 600, 1200, 0.1), PET_C('t', 0.2, 0.35, 1000, 1600, 0.09, { v: 40, vf: 8 })],
+  uiiii: [PET_C('s', 0, 0.7, 900, 2000, 0.08, { v: 50, vf: 7, cur: 'lin' })],
+  zip: [PET_C('q', 0, 0.12, 300, 2400, 0.04, { f: 3000 })],
+  estilingue: [PET_C('t', 0, 0.3, 90, 60, 0.18, { v: 25, vf: 30 }), PET_C('n', 0, 0.12, 1200, 4000, 0.05, { q: 1 })],
+  catapulta: [PET_C('k', 0, 0.12, 160, 50, 0.25), PET_C('n', 0.05, 0.3, 600, 3000, 0.05, { q: 1.5 })],
+  vrum: [PET_C('w', 0, 0.4, 80, 220, 0.06, { f: 500, v: 15, vf: 25 })],
+  // caindo
+  apitoCai: [PET_C('s', 0, 0.9, 2200, 500, 0.07, { cur: 'lin' })],
+  aaaa: [PET_C('w', 0, 0.8, 520, 300, 0.06, { f: 900, q: 3, v: 18, vf: 6 })],
+  bomba: [PET_C('s', 0, 1.1, 1800, 700, 0.06, { v: 8, vf: 5 })],
+  despenca: [PET_C('t', 0, 0.7, 1000, 200, 0.08, { v: 70, vf: 9 })],
+  fiuuu: [PET_C('s', 0, 0.6, 1500, 900, 0.07, { cur: 'lin' }), PET_C('h', 0, 0.6, 4000, 2000, 0.02)],
+  escadinha: PET_seq(6, 0.07, (i, t) => [PET_C('t', t, 0.07, 1400 - i * 160, 1400 - i * 160, 0.07)]),
+  teremim: [PET_C('s', 0, 0.9, 1200, 400, 0.07, { v: 90, vf: 7, cur: 'lin' })],
+  uou: [PET_C('w', 0, 0.25, 300, 420, 0.06, { f: 700, q: 3 }), PET_C('w', 0.25, 0.4, 420, 250, 0.06, { f: 500, q: 3 })],
+  // pouso macio
+  plof: [PET_C('l', 0, 0.12, 400, 150, 0.16, { q: 0.8 }), PET_C('k', 0, 0.08, 120, 60, 0.12)],
+  puf: [PET_C('n', 0, 0.14, 900, 300, 0.08, { q: 0.7 })],
+  tum: [PET_C('k', 0, 0.14, 140, 55, 0.3)],
+  squish: [PET_C('n', 0, 0.16, 1500, 500, 0.06, { q: 4 }), PET_C('s', 0, 0.1, 300, 180, 0.06)],
+  taptap: [PET_C('k', 0, 0.05, 400, 200, 0.12), PET_C('k', 0.08, 0.05, 380, 180, 0.1)],
+  almofada: [PET_C('l', 0, 0.22, 300, 120, 0.14, { q: 0.6 })],
+  // pouso forte
+  bonk: [PET_C('s', 0, 0.18, 700, 520, 0.18), PET_C('t', 0, 0.12, 1400, 1100, 0.06), PET_C('k', 0, 0.08, 200, 80, 0.2)],
+  boingPesado: [PET_C('s', 0, 0.6, 90, 260, 0.2, { v: 40, vf: 14 })],
+  crash: [PET_C('h', 0, 0.5, 5000, 3000, 0.08), PET_C('k', 0, 0.12, 150, 50, 0.25)],
+  toim: [PET_C('t', 0, 0.45, 300, 300, 0.12, { v: 30, vf: 22 })],
+  madeira: [PET_C('s', 0, 0.06, 900, 860, 0.2), PET_C('s', 0.07, 0.06, 700, 680, 0.16)],
+  tambor: [PET_C('k', 0, 0.2, 180, 60, 0.3), PET_C('n', 0, 0.08, 1800, 1200, 0.06, { q: 1 })],
+  doinnng: [PET_C('t', 0, 0.9, 180, 180, 0.12, { v: 50, vf: 16 }), PET_C('s', 0, 0.9, 360, 360, 0.04, { v: 30, vf: 16 })],
+  catabum: [PET_C('k', 0, 0.25, 120, 40, 0.3), PET_C('l', 0.02, 0.4, 600, 200, 0.12, { q: 0.7 })],
+  // tontura (estrelinhas)
+  passarinhos: PET_seq(5, 0.13, (i, t) => [PET_C('s', t, 0.08, 2600 + (i % 2) * 500, 3200 + (i % 2) * 400, 0.05)]),
+  brilhinho: PET_seq(4, 0.09, (i, t) => [PET_C('s', t, 0.25, 1800 + i * 450, 1800 + i * 450, 0.05)]),
+  tonto: [PET_C('t', 0, 0.9, 500, 500, 0.07, { v: 90, vf: 4 })],
+  dingding: [PET_C('s', 0, 0.4, 2100, 2100, 0.06), PET_C('s', 0.18, 0.4, 2500, 2500, 0.06)],
+  // passos e corrida
+  patinhas: PET_seq(4, 0.08, (i, t) => [PET_C('k', t, 0.03, 900 + (i % 2) * 120, 500, 0.05)]),
+  casco: PET_seq(2, 0.16, (i, t) => [PET_C('s', t, 0.05, 700 - i * 60, 640 - i * 60, 0.12), PET_C('n', t, 0.03, 2200, 2200, 0.03, { q: 3 })]),
+  tump: [PET_C('k', 0, 0.09, 160, 70, 0.18)],
+  saltita: PET_seq(3, 0.1, (i, t) => [PET_C('s', t, 0.05, 1200 + i * 200, 1800 + i * 200, 0.05)]),
+  galope: PET_seq(3, 0.09, (i, t) => [PET_C('k', t, 0.05, 260, 120, 0.12)]),
+  correria: PET_seq(8, 0.045, (i, t) => [PET_C('k', t, 0.025, 1100 + (i % 3) * 140, 600, 0.04)]),
+  nhoom: [PET_C('w', 0, 0.35, 140, 380, 0.06, { f: 900, q: 2 })],
+  fium: [PET_C('n', 0, 0.3, 700, 2600, 0.06, { q: 3 }), PET_C('s', 0, 0.2, 500, 1200, 0.05)],
+  largada: [PET_C('q', 0, 0.1, 880, 880, 0.04, { f: 1500 }), PET_C('q', 0.18, 0.22, 1320, 1320, 0.05, { f: 2200 })],
+  // pulos
+  boinguinho: [PET_C('s', 0, 0.3, 180, 520, 0.12, { v: 25, vf: 16 })],
+  mola: [PET_C('t', 0, 0.35, 220, 700, 0.1, { v: 60, vf: 20 })],
+  vuip: [PET_C('s', 0, 0.12, 500, 1500, 0.1)],
+  trampolim: [PET_C('t', 0, 0.4, 110, 330, 0.14, { v: 35, vf: 24 }), PET_C('k', 0, 0.06, 150, 70, 0.12)],
+  hop: [PET_C('s', 0, 0.06, 700, 1100, 0.1), PET_C('s', 0.06, 0.06, 1100, 900, 0.06)],
+  // carinho e abraço
+  brilho: PET_seq(5, 0.06, (i, t) => [PET_C('s', t, 0.3, 1500 * Math.pow(1.19, i), 1500 * Math.pow(1.19, i), 0.04)]),
+  aww: [PET_C('w', 0, 0.7, 330, 280, 0.05, { f: 900, q: 4, v: 8, vf: 5 }), PET_C('w', 0, 0.7, 415, 350, 0.04, { f: 1100, q: 4, v: 8, vf: 5 })],
+  sininhoDoce: [PET_C('s', 0, 0.5, 1760, 1760, 0.05), PET_C('s', 0.12, 0.5, 2217, 2217, 0.04)],
+  trilo: PET_seq(6, 0.05, (i, t) => [PET_C('s', t, 0.05, i % 2 ? 1300 : 1100, i % 2 ? 1300 : 1100, 0.05)]),
+  coracao: [PET_C('s', 0, 0.06, 600, 1200, 0.1), PET_C('s', 0.1, 0.25, 900, 1350, 0.07)],
+  acorde: [PET_C('t', 0, 0.8, 523, 523, 0.05), PET_C('t', 0.04, 0.8, 659, 659, 0.04), PET_C('t', 0.08, 0.8, 784, 784, 0.04)],
+  apertinho: [PET_C('q', 0, 0.18, 900, 1300, 0.04, { f: 1600, q: 4 }), PET_C('q', 0.2, 0.14, 1300, 900, 0.03, { f: 1600, q: 4 })],
+  // puxou o rabo
+  iiih: [PET_C('w', 0, 0.35, 1100, 1500, 0.05, { f: 1800, q: 5, v: 40, vf: 12 })],
+  guincho: [PET_C('q', 0, 0.12, 1800, 2400, 0.04, { f: 2600, q: 3 })],
+  buzina: [PET_C('w', 0, 0.25, 260, 250, 0.07, { f: 700, q: 2 }), PET_C('w', 0, 0.25, 330, 320, 0.05, { f: 900, q: 2 })],
+  // comida
+  croc: PET_seq(3, 0.12, (i, t) => [PET_C('n', t, 0.06, 2200 + i * 300, 1500, 0.12, { q: 1.4 })]),
+  glup: [PET_C('s', 0, 0.12, 300, 120, 0.16), PET_C('s', 0.14, 0.1, 260, 100, 0.12)],
+  slurp: [PET_C('n', 0, 0.35, 600, 2400, 0.06, { q: 5 })],
+  hic: [PET_C('s', 0, 0.07, 500, 1100, 0.12)],
+  nham: [PET_C('w', 0, 0.12, 250, 300, 0.05, { f: 700, q: 3 }), PET_C('w', 0.14, 0.14, 230, 200, 0.05, { f: 600, q: 3 })],
+  crocDuplo: PET_seq(2, 0.09, (i, t) => [PET_C('n', t, 0.05, 2800, 1800, 0.13, { q: 1.2 })]),
+  dingPetisco: [PET_C('s', 0, 0.35, 1568, 1568, 0.06), PET_C('s', 0.1, 0.45, 2093, 2093, 0.06)],
+  // truques
+  tada: [PET_C('q', 0, 0.12, 523, 523, 0.04, { f: 2000 }), PET_C('q', 0.12, 0.4, 784, 784, 0.045, { f: 2400, v: 6, vf: 6 })],
+  fanfarra: PET_seq(4, 0.1, (i, t) => [PET_C('w', t, i === 3 ? 0.4 : 0.09, [523, 659, 784, 1047][i], [523, 659, 784, 1047][i], 0.035, { f: 2500 })]),
+  xilofone: PET_seq(5, 0.07, (i, t) => [PET_C('s', t, 0.18, [784, 880, 988, 1175, 1568][i], [784, 880, 988, 1175, 1568][i], 0.08)]),
+  tchan: [PET_C('w', 0, 0.06, 392, 392, 0.05, { f: 1500 }), PET_C('w', 0.1, 0.5, 784, 784, 0.05, { f: 2500, v: 8, vf: 6 })],
+  sobe: PET_seq(6, 0.045, (i, t) => [PET_C('t', t, 0.08, 880 * Math.pow(1.12, i), 880 * Math.pow(1.12, i), 0.06)]),
+  // recusa
+  trombone: PET_seq(4, 0.28, (i, t) => [PET_C('w', t, i === 3 ? 0.8 : 0.26, [392, 370, 349, 330][i], i === 3 ? 300 : [392, 370, 349, 330][i], 0.05, { f: 800, q: 2, v: i === 3 ? 10 : 0, vf: 6 })]),
+  nhe: [PET_C('w', 0, 0.3, 400, 280, 0.05, { f: 800, q: 3 })],
+  erro: [PET_C('q', 0, 0.25, 140, 140, 0.05, { f: 600 })],
+  hmpf: [PET_C('l', 0, 0.2, 700, 300, 0.1, { q: 1 }), PET_C('w', 0, 0.15, 160, 120, 0.04, { f: 400 })],
+  // dormir e acordar
+  ronquinho: [PET_C('l', 0, 0.7, 250, 400, 0.08, { q: 2 }), PET_C('h', 0.8, 0.5, 3000, 5000, 0.02)],
+  ninar: PET_seq(4, 0.3, (i, t) => [PET_C('s', t, 0.32, [659, 587, 523, 392][i], [659, 587, 523, 392][i], 0.04)]),
+  zzz: [PET_C('w', 0, 0.6, 90, 85, 0.04, { f: 300, v: 6, vf: 30 })],
+  bocejo: [PET_C('w', 0, 0.9, 300, 180, 0.05, { f: 700, q: 3, v: 8, vf: 4 })],
+  despertador: PET_seq(6, 0.06, (i, t) => [PET_C('q', t, 0.04, 2400, 2400, 0.025, { f: 3000 })]),
+  // susto
+  sustinho: [PET_C('t', 0, 0.12, 700, 1600, 0.12), PET_C('s', 0.12, 0.2, 1600, 1500, 0.06, { v: 50, vf: 14 })],
+  arranhaDisco: [PET_C('n', 0, 0.2, 2000, 600, 0.08, { q: 5 }), PET_C('n', 0.2, 0.15, 600, 2500, 0.07, { q: 5 })],
+  arf: [PET_C('h', 0, 0.12, 3000, 4500, 0.06)],
+  // bolinha e brinquedos
+  borracha: [PET_C('s', 0, 0.09, 380, 240, 0.16), PET_C('s', 0, 0.06, 1200, 800, 0.04)],
+  apitoBola: [PET_C('q', 0, 0.16, 1400, 1700, 0.035, { f: 2200, q: 5 })],
+  rola: [PET_C('l', 0, 0.5, 200, 160, 0.06, { q: 1, v: 30, vf: 12 })],
+  pegou: [PET_C('k', 0, 0.05, 700, 400, 0.14), PET_C('s', 0.05, 0.15, 900, 1400, 0.06)],
+  // dois bichinhos brincando
+  rosnadinho: [PET_C('w', 0, 0.45, 110, 130, 0.05, { f: 500, q: 3, v: 10, vf: 28 })],
+  pow: [PET_C('k', 0, 0.1, 300, 90, 0.22), PET_C('n', 0, 0.08, 2000, 900, 0.07, { q: 1 })],
+  pegaPega: [PET_C('s', 0, 0.1, 1047, 1047, 0.08), PET_C('s', 0.12, 0.2, 1568, 1568, 0.08)],
+  perseguicao: PET_seq(8, 0.08, (i, t) => [PET_C('t', t, 0.07, [523, 587, 659, 523, 659, 784, 659, 523][i], [523, 587, 659, 523, 659, 784, 659, 523][i], 0.045)]),
+  boop: [PET_C('s', 0, 0.1, 500, 800, 0.12)],
+  fungaFunga: PET_seq(3, 0.11, (i, t) => [PET_C('h', t, 0.07, 3500, 4200, 0.05)]),
+  beijo: [PET_C('s', 0, 0.05, 1600, 800, 0.1), PET_C('n', 0, 0.04, 3500, 3500, 0.04, { q: 3 })],
+  risadinha: PET_seq(5, 0.07, (i, t) => [PET_C('t', t, 0.06, 1200 - i * 40, 1350 - i * 40, 0.05)]),
+  nuvemBriga: PET_seq(6, 0.1, (i, t) => [PET_C(i % 2 ? 'k' : 'n', t, 0.08, i % 2 ? 260 : 1600, i % 2 ? 90 : 700, i % 2 ? 0.16 : 0.06, { q: 1 })]),
+  pulaSapo: [PET_C('s', 0, 0.25, 300, 1200, 0.1), PET_C('s', 0.28, 0.2, 1200, 400, 0.07)],
+  conversa: PET_seq(3, 0.14, (i, t) => [PET_C('t', t, 0.1, 700 + i * 150, 900 + i * 100, 0.06)]),
+  // curiosidade
+  hmm: [PET_C('w', 0, 0.4, 200, 260, 0.04, { f: 500, q: 3 })],
+  hein: [PET_C('w', 0, 0.25, 300, 520, 0.05, { f: 900, q: 3 })],
+};
+// Que efeitos combinam com cada situação.
+export const PET_SITUACOES = {
+  pegar: ['uepa', 'opa', 'ploc', 'surpreso', 'apito', 'vuup', 'hup', 'pluc'],
+  arrastar: ['vush', 'vushAgudo', 'uiii', 'ventania', 'zum', 'swish2', 'apitoMole', 'fiu'],
+  arremesso: ['iupii', 'uiiii', 'zip', 'estilingue', 'catapulta', 'vrum'],
+  cair: ['apitoCai', 'aaaa', 'bomba', 'despenca', 'fiuuu', 'escadinha', 'teremim', 'uou'],
+  pousoMacio: ['plof', 'puf', 'tum', 'squish', 'taptap', 'almofada'],
+  pousoForte: ['bonk', 'boingPesado', 'crash', 'toim', 'madeira', 'tambor', 'doinnng', 'catabum'],
+  tontura: ['passarinhos', 'brilhinho', 'tonto', 'dingding'],
+  passos: ['patinhas', 'patinhas', 'tump', 'saltita'],
+  passosCavalo: ['casco', 'galope'],
+  correr: ['correria', 'nhoom', 'fium', 'largada'],
+  pulo: ['boinguinho', 'mola', 'vuip', 'trampolim', 'hop'],
+  carinho: ['brilho', 'sininhoDoce', 'trilo', 'coracao'],
+  abraco: ['aww', 'acorde', 'apertinho'],
+  rabo: ['iiih', 'guincho', 'buzina'],
+  comer: ['croc', 'glup', 'slurp', 'hic', 'nham'],
+  petisco: ['nham', 'crocDuplo', 'dingPetisco'],
+  truque: ['tada', 'fanfarra', 'xilofone', 'tchan', 'sobe'],
+  recusa: ['trombone', 'nhe', 'erro', 'hmpf'],
+  dormir: ['ronquinho', 'ninar', 'zzz'],
+  acordar: ['bocejo', 'despertador'],
+  susto: ['sustinho', 'arranhaDisco', 'arf'],
+  bola: ['borracha', 'apitoBola', 'rola', 'pegou'],
+  lutinha: ['rosnadinho', 'pow', 'nuvemBriga'],
+  pegaPega: ['pegaPega', 'perseguicao', 'boop'],
+  amigo: ['fungaFunga', 'beijo', 'risadinha', 'pulaSapo', 'conversa', 'boop'],
+  curioso: ['hmm', 'hein'],
+};
+let PET_ultimoEf = 0;
+// Toca um efeito pelo nome, com variação de tom.
+export function petTocar(nome, { tom = 1, vol = 1 } = {}) {
+  const def = PET_SONS[nome], ctx = def && petAudio(); if (!ctx) return;
+  const t = ctx.currentTime + 0.01, k = tom * PET_rnd(0.93, 1.08);
+  for (const [tp, t0, d, f0, f1, v, x] of def) {
+    const ini = t + t0, g = ctx.createGain(), fim = ini + d, vv = v * vol;
+    g.gain.setValueAtTime(0.0001, ini); g.gain.exponentialRampToValueAtTime(vv, ini + Math.min(0.015, d / 4));
+    g.gain.setValueAtTime(vv, ini + d * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, fim);
+    const rampa = (param, a, b) => { param.setValueAtTime(a, ini); if (a !== b) (x.cur === 'lin' ? param.linearRampToValueAtTime(b, fim) : param.exponentialRampToValueAtTime(b, fim)); };
+    let fonte;
+    if ('nhl'.includes(tp)) {
+      fonte = ctx.createBufferSource(); fonte.buffer = petRuido(ctx); fonte.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = tp === 'h' ? 'highpass' : tp === 'l' ? 'lowpass' : 'bandpass'; f.Q.value = x.q ?? 1; rampa(f.frequency, f0 * k, f1 * k);
+      fonte.connect(f).connect(g);
+    } else {
+      fonte = ctx.createOscillator(); fonte.type = { s: 'sine', t: 'triangle', q: 'square', w: 'sawtooth', k: 'sine' }[tp]; rampa(fonte.frequency, f0 * k, f1 * k);
+      if (x.v) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = x.vf || 8; lg.gain.value = x.v * k; l.connect(lg).connect(fonte.frequency); l.start(ini); l.stop(fim + 0.05); }
+      if (x.f) { const f = ctx.createBiquadFilter(); f.type = x.q ? 'bandpass' : 'lowpass'; f.frequency.value = x.f * k; if (x.q) f.Q.value = x.q; fonte.connect(f).connect(g); } else fonte.connect(g);
+    }
+    g.connect(ctx.destination); fonte.start(ini); fonte.stop(fim + 0.05);
+  }
+}
+// Sorteia um efeito da situação (e evita encavalar muitos sons de uma vez).
+export function petEfeito(sit, op) {
+  const l = PET_SITUACOES[sit]; if (!l) return;
+  const t = performance.now(); if (t - PET_ultimoEf < 90) return; PET_ultimoEf = t;
+  petTocar(l[Math.floor(Math.random() * l.length)], op);
+}
+
 // ---------- Gestos: [nome, duração ms, de lado?, som] ----------
 export const PET_GESTOS = {
   comum: [['olha', 1600], ['espreguica', 1600], ['coca', 1400], ['boceja', 1600], ['espirra', 1000, 0, 'espirro'], ['sacode', 900], ['inclina', 1600], ['cochila', 2400],
@@ -571,17 +770,22 @@ export function petComandosDe(tipo, raca) {
 }
 
 // ---------- Mundo do bichinho: passeios, comida, móveis, brinquedos e brincadeiras ----------
-export function createPetWorld({ el, chao, salvar, aviso }) {
+// Vários bichinhos dividem o mesmo chão, os mesmos objetos e a física dos brinquedos.
+const PET_MUNDOS = [];
+let PET_sessao = 0;
+const PET_CENA = { itensEl: new Map(), itensFr: new Map(), empurro: new Map() };
+export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
   const agora = () => performance.now();
   let cfg = { ...PET_PADRAO }, ativo = false, raf = 0, ultimo = 0, chaveDesenho = '', chaveItens = '';
   let x = null, y = 0, dir = 1, modo = 'parado', ate = 0, alvo = null, fase = 0, v = 0, vy = 0, vx = 0, segurado = false, caindo = false, pulo = false;
-  let plats = [], empurro = new Map(), salvarBrinq = 0, itensFr = new Map(), pulosTramp = 0, ultimaAcao = performance.now(), vAnt = 0, incl = 0, naRede = null, gordoAte = 0;
-  const frenteEl = document.createElement('div'); frenteEl.className = 'pet-chao pet-chao-frente'; frenteEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(frenteEl);
+  let plats = [], empurro = PET_CENA.empurro, salvarBrinq = 0, itensFr = PET_CENA.itensFr, pulosTramp = 0, ultimaAcao = performance.now(), vAnt = 0, incl = 0, naRede = null, gordoAte = 0;
+  const frenteEl = segundo ? document.querySelector('.pet-chao-frente') || document.createElement('div') : document.createElement('div'); if (!segundo) { frenteEl.className = 'pet-chao pet-chao-frente'; frenteEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(frenteEl); }
+  const chaveHumor = segundo ? 'pet-humor-2' : 'pet-humor';
   const ocioso = () => agora() - ultimaAcao > 20000;
   // Humor: energia e alegria mudam com o que acontece; o humor escolhe posturas e animações.
   let energia = 75, alegria = 62, ultimaInteracao = agora(), sustoAte = 0, curiosoAte = 0, focado = false, humorAtual = 'calmo', humorTick = 0, digitouEm = 0, animAte = 0;
-  try { const h = JSON.parse(localStorage.getItem('pet-humor') || 'null'); if (h) { const min = (Date.now() - h.t) / 60000; energia = Math.min(100, h.e + min * 0.8); alegria = Math.max(30, h.a - min * 0.3); } } catch {}
+  try { const h = JSON.parse(localStorage.getItem(chaveHumor) || 'null'); if (h) { const min = (Date.now() - h.t) / 60000; energia = Math.min(100, h.e + min * 0.8); alegria = Math.max(30, h.a - min * 0.3); } } catch {}
   const noite = () => { const h = new Date().getHours(); return h >= 22 || h < 6; };
   function humor() {
     const semMexer = agora() - ultimaInteracao;
@@ -626,14 +830,19 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   const gordura = () => Math.max(0, Math.min(1, (cfg.peso || 0) - ((Date.now() - (cfg.pesoEm || Date.now())) / 3600000) * 0.03));
   const G = 2000;
   let olhar = null, gestoAte = 0, esfrega = { d: 0, t: 0, ate: 0 }, ultimoToque = 0, falaAte = 0;
-  let mouse = null, jogo = null, editando = false, itensEl = new Map();
+  let mouse = null, jogo = null, editando = false, itensEl = PET_CENA.itensEl;
+  let amigo = null, sobreposto = 0, bal = 0, balV = 0, arrasto = { vx: 0, vy: 0, t: 0 }, seguradoEm = 0, mexeuEm = 0, somArrasto = 0, giro = 0, girando = false, somCaiu = false, poeiraAte = 0, passoAte = 0;
   el.innerHTML = '<span class="pet-sombra" aria-hidden="true"></span><span class="pet-frente"></span><span class="pet-lado"></span><span class="pet-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span><span class="pet-balao" aria-hidden="true"></span>';
   const $f = el.querySelector('.pet-frente'), $l = el.querySelector('.pet-lado'), $balao = el.querySelector('.pet-balao');
   const voa = () => cfg.tipo === 'passaro';
-  const W = () => el.offsetWidth || 80;
-  const H = () => el.offsetHeight || 80;
+  // Medidas guardadas: ler o layout a cada quadro deixava tudo mais pesado no celular.
+  let medW = 0, medH = 0, chaoTop = 0, medAte = 0;
+  const ow = (e) => (e._w ??= e.offsetWidth), oh = (e) => (e._h ??= e.offsetHeight);
+  function medir() { medW = el.offsetWidth || medW || 80; medH = el.offsetHeight || medH || 80; chaoTop = chao.getBoundingClientRect().top; if (!chaoTop) chaoTop = window.innerHeight; medAte = agora() + 1500; }
+  const W = () => medW || 80;
+  const H = () => medH || 80;
   const escala = () => (window.innerWidth < 640 ? 0.72 : 1);
-  const chaoY = () => Math.max(0, window.innerHeight - chao.getBoundingClientRect().top);
+  const chaoY = () => Math.max(0, window.innerHeight - chaoTop);
   const maxX = () => Math.max(0, window.innerWidth - W() - 6);
   const centro = () => x + W() / 2;
   const barriga = () => (cfg.comeuEm ? Math.max(0, Math.min(100, 100 - ((Date.now() - cfg.comeuEm) / 3600000) * 9)) : 75);
@@ -647,9 +856,9 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       const d = PET_ITENS[it.k], e = itensEl.get(it.id); if (!d || !e || d.grupo !== 'movel') continue;
       let h = 0;
       if ((d.uso === 'dormir' || d.uso === 'pular') && d.sobe) h = d.sobe * escala();
-      else if (it.k === 'arranhador' && cfg.tipo === 'gato') h = e.offsetHeight - 8 * escala();
+      else if (it.k === 'arranhador' && cfg.tipo === 'gato') h = oh(e) - 8 * escala();
       if (!h) continue;
-      const l = parseFloat(e.style.left) || 0, w = e.offsetWidth;
+      const l = parseFloat(e.style.left) || 0, w = ow(e);
       const m = it.k === 'rede' ? 0.3 : 0.1;
       out.push({ l: l + w * m, r: l + w * (1 - m), h, k: it.k, id: it.id });
     }
@@ -663,8 +872,8 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     for (const it of cfg.itens || []) {
       const d = PET_ITENS[it.k], e = itensEl.get(it.id); if (!d || !e || d.grupo !== 'movel') continue;
       if (it.k === 'rede' || it.k === 'tunel') continue;
-      const l = parseFloat(e.style.left) || 0, w = e.offsetWidth;
-      out.push({ l: l + w * 0.08, r: l + w * 0.92, h: e.offsetHeight * 0.9 });
+      const l = parseFloat(e.style.left) || 0, w = ow(e);
+      out.push({ l: l + w * 0.08, r: l + w * 0.92, h: oh(e) * 0.9 });
     }
     return out;
   }
@@ -678,7 +887,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     const g = modo === 'caixa' ? -H() * 0.42 : chaoEm(centro());
     if (!pulo && alvo && !reduzir.matches) {
       const frente = chaoEm(centro() + dir * W() * 0.42);
-      if (frente > y + 4 && Math.abs(alvo.x - x) > W() * 0.22) { pulo = true; vy = Math.sqrt(2 * G * (frente - y + 16)); }
+      if (frente > y + 4 && Math.abs(alvo.x - x) > W() * 0.22) { pulo = true; vy = Math.sqrt(2 * G * (frente - y + 16)); if (cfg.som && Math.random() < 0.6) petEfeito('pulo'); }
     }
     if (!pulo && y > g + 1) { pulo = true; vy = 0; }
     if (!pulo && y < g - 1 && modo !== 'caixa') y = g;
@@ -704,29 +913,30 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   function chutar(id, vx, vy = 0) {
     const it = (cfg.itens || []).find((i) => i.id === id), e = itensEl.get(id); if (!it || !e) return;
     const s = estadoBrinq(it, e); s.vx = vx; if (PET_ITENS[it.k].quica) s.vy = Math.max(s.vy, vy); s.mudou = true;
-    if (it.k === 'novelo' && s.ancora == null) s.ancora = s.l + e.offsetWidth / 2;
+    if (it.k === 'novelo' && s.ancora == null) s.ancora = s.l + ow(e) / 2;
     if (cfg.som) petSomExtra(it.k === 'praia' ? 'boing' : 'quica');
   }
   function desenharFio(it, e, s) {
     let f = e._fio;
     if (s.ancora == null) { if (f) { f.remove(); e._fio = null; } e.style.setProperty('--enc', 1); return; }
     if (!f) { f = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); f.setAttribute('class', 'pet-fio'); f.innerHTML = '<path/>'; chao.appendChild(f); e._fio = f; }
-    const c = s.l + e.offsetWidth / 2, a = s.ancora, n = Math.max(2, Math.round(Math.abs(c - a) / 7)), sem = it.id.length;
+    const c = s.l + ow(e) / 2, a = s.ancora, n = Math.max(2, Math.round(Math.abs(c - a) / 7)), sem = it.id.length;
     let d = `M${a.toFixed(1)} 3`;
     for (let i = 1; i <= n; i++) { const xx = a + ((c - a) * i) / n, yy = 2 + Math.abs(Math.sin(i * 0.9 + sem)) * 4; d += ` L${xx.toFixed(1)} ${yy.toFixed(1)}`; }
     f.firstChild.setAttribute('d', d);
     e.style.setProperty('--enc', Math.max(0.62, 1 - Math.abs(c - a) / 1600).toFixed(3));
   }
   function brinquedos(dt) {
-    let mexendo = false;
+    let mexendo = false; const empurram = [info(), ...outros().map((o) => o.info())];
     for (const it of cfg.itens || []) {
       const d = PET_ITENS[it.k], e = itensEl.get(it.id); if (!d || !e || d.grupo !== 'brinquedo') continue;
-      const w = e.offsetWidth, s = estadoBrinq(it, e);
-      if (!editando && !voa() && !segurado && !caindo && y < 6 && v > 12) {
-        const pl = x + W() * 0.22, pr = x + W() * 0.78;
+      const w = ow(e), s = estadoBrinq(it, e);
+      if (!editando) for (const P of empurram) {
+        if (P.voa || P.seg || P.caindo || P.y >= 6 || P.v <= 12) continue;
+        const pl = P.x + P.w * 0.22, pr = P.x + P.w * 0.78;
         if (s.l < pr && s.l + w > pl && s.y < H() * 0.5) {
-          const nl = dir > 0 ? pr : pl - w;
-          if ((dir > 0) === (nl > s.l)) { s.l = nl; s.vx = dir * Math.max(Math.abs(s.vx), v * 1.7 + 50); if (d.quica) s.vy = Math.max(s.vy, v * 1.2); s.mudou = true; if (it.k === 'novelo' && s.ancora == null) s.ancora = s.l + w / 2; if (cfg.som && Math.random() < 0.4) petSomExtra('quica'); }
+          const nl = P.dir > 0 ? pr : pl - w;
+          if ((P.dir > 0) === (nl > s.l)) { s.l = nl; s.vx = P.dir * Math.max(Math.abs(s.vx), P.v * 1.7 + 50); if (d.quica) s.vy = Math.max(s.vy, P.v * 1.2); s.mudou = true; if (it.k === 'novelo' && s.ancora == null) s.ancora = s.l + w / 2; if (cfg.som && Math.random() < 0.4) petSomExtra('quica'); }
         }
       }
       if (s.enrolar && s.ancora != null) { const c = s.l + w / 2, k = Math.min(Math.abs(c - s.ancora), 900 * dt); s.ancora += Math.sign(c - s.ancora) * k; if (Math.abs(c - s.ancora) < 2) { s.ancora = null; s.enrolar = false; } }
@@ -747,7 +957,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       salvarBrinq = agora() + 1500;
       const itens = (cfg.itens || []).map((i) => {
         const s = empurro.get(i.id), e = itensEl.get(i.id); if (!s || !s.mudou || !e) return i;
-        return { ...i, x: +Math.max(0, Math.min(1, s.l / Math.max(1, window.innerWidth - e.offsetWidth))).toFixed(3) };
+        return { ...i, x: +Math.max(0, Math.min(1, s.l / Math.max(1, window.innerWidth - ow(e)))).toFixed(3) };
       });
       empurro.forEach((s) => { s.mudou = false; });
       salvar({ itens });
@@ -777,15 +987,15 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     const fim = agora() + ms;
     irPara(x, 0, { correr: true, dinamico: () => {
       const e = itensEl.get(it.id), s = empurro.get(it.id); if (!e || !s || agora() > fim) return null;
-      if (!s.vx && Math.abs(xJunto(s.l + e.offsetWidth / 2) - x) < 6) return null;
-      return { x: xJunto(s.l + e.offsetWidth / 2), y: 0 };
+      if (!s.vx && Math.abs(xJunto(s.l + ow(e) / 2) - x) < 6) return null;
+      return { x: xJunto(s.l + ow(e) / 2), y: 0 };
     } });
   }
 
   function setModo(m, ms) { modo = m; if (ms != null) ate = agora() + ms; }
   function parar(ms = 2500) { alvo = null; setModo('parado', ms); }
-  function irPara(tx, ty, { correr = false, aoChegar = null, dinamico = null } = {}) {
-    alvo = { x: Math.max(0, Math.min(maxX(), tx)), y: voa() ? Math.max(0, ty || 0) : 0, correr, aoChegar, dinamico };
+  function irPara(tx, ty, { correr = false, aoChegar = null, dinamico = null, k = 1 } = {}) {
+    alvo = { x: Math.max(0, Math.min(maxX(), tx)), y: voa() ? Math.max(0, ty || 0) : 0, correr, aoChegar, dinamico, k };
     setModo(voa() && (alvo.y > 2 || y > 2) ? 'voando' : correr ? 'correndo' : 'andando');
   }
   // Para parar com a cabeça junto de um ponto (comida, brinquedo).
@@ -798,26 +1008,34 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     chaveDesenho = k; $f.innerHTML = petSVG(cfg.tipo, cfg.cor, cfg.raca); $l.innerHTML = petLado(cfg.tipo, cfg.cor, cfg.raca); el.dataset.raca = cfg.tipo === 'cachorro' ? cfg.raca || 'classico' : '';
     el.dataset.tipo = cfg.tipo;
   }
+  // Só escreve no estilo o que mudou (cada escrita faz o navegador recalcular o bichinho).
+  const estilo = new Map();
+  function css(k, v) { if (estilo.get(k) === v) return; estilo.set(k, v); if (k === 'transform') el.style.transform = v; else el.style.setProperty(k, v); }
   function aplicar() {
-    const lado = !segurado && !caindo && (['andando', 'correndo', 'voando', 'comendo', 'arranhando', 'cheirando', 'brincando'].includes(modo) || (voa() && y > 2) || el.classList.contains('gesto-lado'));
-    el.style.setProperty('--incl', `${incl.toFixed(2)}deg`);
-    if (agora() > gordoAte) { gordoAte = agora() + 2000; el.style.setProperty('--gordo', gordura().toFixed(3)); }
-    el.dataset.modo = segurado ? 'segurado' : caindo ? 'caindo' : modo; el.classList.toggle('de-lado', lado); el.classList.toggle('esq', dir < 0);
-    const alt = y + (modo === 'voando' && !segurado ? Math.sin(fase) * 5 : 0);
-    el.style.left = `${x.toFixed(1)}px`; el.style.bottom = `${(chaoY() + alt).toFixed(1)}px`;
-    const c = centro(), Wv = window.innerWidth; el.classList.toggle('borda-d', c > Wv - 130); el.classList.toggle('borda-e', c < 130);
+    const lado = !segurado && !caindo && (['andando', 'correndo', 'voando', 'comendo', 'arranhando', 'cheirando', 'brincando', 'lutinha', 'fugindo'].includes(modo) || (voa() && y > 2) || el.classList.contains('gesto-lado'));
+    css('--incl', `${incl.toFixed(1)}deg`);
+    if (agora() > gordoAte) { gordoAte = agora() + 2000; css('--gordo', gordura().toFixed(3)); }
+    const dm = segurado ? 'segurado' : caindo ? 'caindo' : modo;
+    if (el.dataset.modo !== dm) el.dataset.modo = dm;
+    if (el.classList.contains('de-lado') !== lado) el.classList.toggle('de-lado', lado);
+    if (el.classList.contains('esq') !== dir < 0) el.classList.toggle('esq', dir < 0);
+    const alt = y + (modo === 'voando' && !segurado ? Math.sin(fase) * 5 : 0), base = chaoY() + alt;
+    css('transform', `translate3d(${x.toFixed(1)}px, ${(-base).toFixed(1)}px, 0)`);
+    const c = centro(), Wv = window.innerWidth;
+    if (el.classList.contains('borda-d') !== c > Wv - 130) el.classList.toggle('borda-d', c > Wv - 130);
+    if (el.classList.contains('borda-e') !== c < 130) el.classList.toggle('borda-e', c < 130);
     // sombra fica no chão e encolhe com a altura
     const k = Math.max(0.25, 1 - alt / 260);
-    el.style.setProperty('--sombra-y', `${alt.toFixed(1)}px`); el.style.setProperty('--sombra-k', k.toFixed(3));
+    css('--sombra-y', `${alt.toFixed(1)}px`); css('--sombra-k', k.toFixed(2));
     // ritmo das patas acompanha a velocidade
-    if (lado) el.style.setProperty('--ritmo', `${(modo === 'correndo' ? Math.max(0.22, Math.min(0.42, 62 / Math.max(v, 1))) : Math.max(0.38, Math.min(0.95, 34 / Math.max(v, 1)))).toFixed(3)}s`);
+    if (lado) css('--ritmo', `${(modo === 'correndo' || modo === 'fugindo' ? Math.max(0.22, Math.min(0.42, 62 / Math.max(v, 1))) : Math.max(0.4, Math.min(0.95, 36 / Math.max(v, 1)))).toFixed(2)}s`);
     // olhos e cabeça acompanham o cursor (de frente)
     if (!lado && olhar && agora() - olhar.t < 6000 && modo !== 'dormindo') {
-      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * 0.42;
+      const cx = x + W() / 2, cy = window.innerHeight - base - H() * 0.58;
       const dx = olhar.x - cx, dy = olhar.y - cy, d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / 220);
-      el.style.setProperty('--ox', `${((dx / d) * 2.6 * f).toFixed(2)}px`); el.style.setProperty('--oy', `${((dy / d) * 2.2 * f).toFixed(2)}px`);
-      el.style.setProperty('--rot', `${Math.max(-9, Math.min(9, dx / 40)).toFixed(1)}deg`);
-    } else { el.style.setProperty('--ox', '0px'); el.style.setProperty('--oy', '0px'); el.style.setProperty('--rot', '0deg'); }
+      css('--ox', `${((dx / d) * 2.6 * f).toFixed(1)}px`); css('--oy', `${((dy / d) * 2.2 * f).toFixed(1)}px`);
+      css('--rot', `${Math.max(-9, Math.min(9, dx / 40)).toFixed(0)}deg`);
+    } else { css('--ox', '0px'); css('--oy', '0px'); css('--rot', '0deg'); }
   }
   // Gestos: animações curtas que dependem do bicho.
   const LADO_G = new Set(Object.values(PET_GESTOS).flat().filter((g) => g[2]).map((g) => g[0]));
@@ -839,6 +1057,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   // ----- itens no chão -----
   function posItem(it) { const d = PET_ITENS[it.k]; const w = d.w * escala(); return { left: (window.innerWidth - w) * it.x, w }; }
   function desenharItens() {
+    if (segundo) return;
     const lista = cfg.itens || [], k = JSON.stringify(lista) + escala() + editando;
     if (k === chaveItens) return; chaveItens = k;
     chao.innerHTML = ''; frenteEl.innerHTML = ''; itensEl.clear(); itensFr.clear(); empurro.clear();
@@ -857,17 +1076,17 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     chao.classList.toggle('editando', editando);
   }
   // Arrastar para os lados quando estiver arrumando; fora disso, tocar mexe no objeto.
-  chao.addEventListener('pointerdown', (ev) => {
+  if (!segundo) chao.addEventListener('pointerdown', (ev) => {
     const e = ev.target.closest('.pet-item'); if (!e) return;
     const id = e.dataset.id;
     if (!editando) { const it = (cfg.itens || []).find((i) => i.id === id); if (it) tocarItem(it, ev); return; }
     if (ev.target.closest('.pet-item-x')) { salvar({ itens: (cfg.itens || []).filter((i) => i.id !== id) }); return; }
     ev.preventDefault(); e.setPointerCapture(ev.pointerId); e.classList.add('arrastando');
     const ox = ev.clientX - e.getBoundingClientRect().left, fr = itensFr.get(id);
-    const mover = (m) => { const w = e.offsetWidth; e.style.left = `${Math.max(0, Math.min(window.innerWidth - w, m.clientX - ox))}px`; if (fr) fr.style.left = e.style.left; };
+    const mover = (m) => { const w = ow(e); e.style.left = `${Math.max(0, Math.min(window.innerWidth - w, m.clientX - ox))}px`; if (fr) fr.style.left = e.style.left; };
     const soltar = () => {
       e.removeEventListener('pointermove', mover); e.classList.remove('arrastando');
-      const w = e.offsetWidth, fx = Math.max(0, Math.min(1, parseFloat(e.style.left) / Math.max(1, window.innerWidth - w)));
+      const w = ow(e), fx = Math.max(0, Math.min(1, parseFloat(e.style.left) / Math.max(1, window.innerWidth - w)));
       salvar({ itens: (cfg.itens || []).map((i) => (i.id === id ? { ...i, x: +fx.toFixed(3) } : i)) });
     };
     e.addEventListener('pointermove', mover); e.addEventListener('pointerup', soltar, { once: true }); e.addEventListener('pointercancel', soltar, { once: true });
@@ -890,6 +1109,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       ['cochilo', oc ? 1 : 0.6],
       ['parado', 1.5],
       ['pedir', humorAtual === 'carente' || humorAtual === 'entediado' ? 2.5 : 0],
+      ['amigo', amigoLivre() ? (oc ? 5 : 3) * (humorAtual === 'animado' ? 1.8 : humorAtual === 'sonolento' ? 0.6 : 1) : 0],
     ];
     // o humor puxa o comportamento
     const peso = { sonolento: { cochilo: 5, zoomies: 0, passear: 0.5 }, animado: { zoomies: 3, brinquedo: 2.5, passear: 1.5 }, gordinho: { zoomies: 0, cochilo: 2, passear: 0.6 }, focado: { zoomies: 0, passear: 0.4, movel: 0.5, gesto: 1.3 }, entediado: { brinquedo: 2, gesto: 1.3 }, faminto: { gesto: 1.5 } }[humorAtual] || {};
@@ -898,6 +1118,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     for (const [k, p] of ops) { if ((r -= p) < 0) { op = k; break; } }
     if (op === 'gesto') { if (Math.random() < 0.7 && animarParado(null)) return; return gestoAleatorio(); }
     if (op === 'pedir') { if (mouse && agora() - mouse.t < 30000) return irPara(mouse.x - W() / 2, 0, { aoChegar: () => { dir = mouse && mouse.x >= centro() ? 1 : -1; animarParado('pedindo', 1500); balao(null, sorteia(['Carinho?', 'Brinca comigo?', 'Oi! Tô aqui!', '♥']), 2600); } }); return animarParado('pedindo'); }
+    if (op === 'amigo' && brincarCom(amigoLivre())) return;
     if (op === 'movel') return visitar(sorteia(moveis));
     if (op === 'brinquedo') return visitar(sorteia(brinq));
     if (op === 'zoomies') return zoomies(3 + Math.floor(Math.random() * 3));
@@ -905,7 +1126,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       const L = maxX(); let nx = Math.random() * L; if (Math.abs(nx - x) < 70) nx = x > L / 2 ? x - 140 : x + 140;
       return irPara(nx, voa() ? (Math.random() < 0.45 ? 0 : Math.random() * Math.max(0, window.innerHeight * 0.55)) : 0, { correr: oc && Math.random() < 0.15 });
     }
-    if (op === 'cochilo') return setModo('dormindo', 9000 + Math.random() * 8000);
+    if (op === 'cochilo') { if (cfg.som && Math.random() < 0.3) petEfeito('dormir', { vol: 0.7 }); return setModo('dormindo', 9000 + Math.random() * 8000); }
     parar(3000 + Math.random() * 5000);
   }
   // Corre de um lado para o outro da tela.
@@ -974,37 +1195,41 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     raf = requestAnimationFrame(passo);
     const dt = Math.min(0.05, (t - (ultimo || t)) / 1000); ultimo = t;
     if (!ativo || document.hidden) return;
+    if (agora() > medAte) medir();
     if (x === null) x = maxX();
     x = Math.min(x, maxX());
     fase += dt * 9;
-    if (segurado) { aplicar(); return; }
+    if (segurado) { balancar(dt); aplicar(); return; }
     plats = plataformas();
     if (caindo) {
       // jogado: segue a direção do arremesso, bate nas bordas e cai em cima dos móveis
       vy -= G * dt; y += vy * dt; x += vx * dt; vx *= Math.pow(0.6, dt);
       if (x <= 0 || x >= maxX()) {
         x = Math.max(0, Math.min(maxX(), x));
-        if (Math.abs(vx) > 60) { vx = -vx * 0.55; if (cfg.som) petSomExtra('quica'); el.classList.remove('bate'); void el.offsetWidth; el.classList.add('bate'); setTimeout(() => el.classList.remove('bate'), 400); } else vx = 0;
+        if (Math.abs(vx) > 60) { vx = -vx * 0.55; if (cfg.som) petTocar(Math.abs(vx) > 300 ? 'bonk' : 'tum'); el.classList.remove('bate'); void el.offsetWidth; el.classList.add('bate'); setTimeout(() => el.classList.remove('bate'), 400); } else vx = 0;
       }
       const teto = window.innerHeight - chaoY() - H();
       if (y > teto) { y = teto; vy = -Math.abs(vy) * 0.4; }
       if (Math.abs(vx) > 20) dir = vx > 0 ? 1 : -1;
-      const g = chaoEm(centro());
-      if (vy <= 0 && y <= g) { y = g; caindo = false; v = 0; vx = 0; vy = 0; pousar(true); parar(1400); sustoAte = agora() + 2500; setTimeout(() => animarParado('pouso'), 450); }
+      const g = chaoEm(centro()), desce = vy < -60;
+      if (el.classList.contains('cai-desce') !== desce) { el.classList.toggle('cai-desce', desce); el.classList.toggle('cai-sobe', !desce); }
+      if (girando) { giro += vx * dt * 1.1; css('--giro', `${giro.toFixed(0)}deg`); }
+      if (!somCaiu && vy < -200 && y - g > 120) { somCaiu = true; if (cfg.som) petEfeito('cair'); }
+      if (vy <= 0 && y <= g) { const imp = -vy; y = g; caindo = false; v = 0; vx = 0; vy = 0; aterrissar(imp); }
       aplicar(); return;
     }
-    if (!voa()) brinquedos(dt);
+    if (!segundo) brinquedos(dt);
     // energia gasta correndo e volta dormindo; alegria cai devagar
     mais('e', dt * (modo === 'dormindo' ? 1.4 : modo === 'correndo' ? -0.7 : modo === 'andando' || modo === 'voando' ? -0.15 : modo === 'pulando' ? -0.9 : -0.02));
     mais('a', -dt * 0.025);
     if (agora() > humorTick) {
       humorTick = agora() + 1000; const h = humor();
       if (h !== humorAtual) { humorAtual = h; el.dataset.humor = h; }
-      if (Math.random() < 0.1) try { localStorage.setItem('pet-humor', JSON.stringify({ e: Math.round(energia), a: Math.round(alegria), t: Date.now() })); } catch {}
+      if (Math.random() < 0.1) try { localStorage.setItem(chaveHumor, JSON.stringify({ e: Math.round(energia), a: Math.round(alegria), t: Date.now() })); } catch {}
     }
     if (!voa()) { // agacha para passar dentro do túnel
       let dentro = false; const c = centro();
-      for (const it of cfg.itens || []) { if (it.k !== 'tunel') continue; const e = itensEl.get(it.id); if (!e) continue; const l = parseFloat(e.style.left) || 0; if (c > l + 8 && c < l + e.offsetWidth - 8 && y < 4) dentro = true; }
+      for (const it of cfg.itens || []) { if (it.k !== 'tunel') continue; const e = itensEl.get(it.id); if (!e) continue; const l = parseFloat(e.style.left) || 0; if (c > l + 8 && c < l + ow(e) - 8 && y < 4) dentro = true; }
       el.classList.toggle('no-tunel', dentro);
     }
     if (naRede && modo !== 'dormindo') { el.classList.remove('na-rede'); itensEl.get(naRede)?.classList.remove('ocupada'); naRede = null; }
@@ -1013,6 +1238,13 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     // inclina o corpo ao acelerar e frear
     const acel = (v - vAnt) / Math.max(dt, 0.001); vAnt = v; incl += ((Math.max(-9, Math.min(9, -acel / 90)) * (alvo ? 1 : 0)) - incl) * Math.min(1, dt * 8);
     if (jogo) jogo.passo(dt, t);
+    if (amigo && agora() > amigo.ate) fimAmigo();
+    if (amigo?.retomar && !alvo && !pulo) amigo.retomar();
+    convivio(dt);
+    if ((modo === 'correndo' || modo === 'fugindo') && !pulo && y < 3 && !voa() && agora() > poeiraAte) {
+      poeiraAte = agora() + 180 + Math.random() * 120; poeira(1, -dir);
+      if (cfg.som && agora() > passoAte && Math.random() < 0.4) { passoAte = agora() + 900; petEfeito(cfg.tipo === 'cavalo' ? 'passosCavalo' : 'passos', { vol: 0.6 }); }
+    }
     if (!alvo && modo === 'parado' && !el.dataset.gesto && !el.dataset.anim && agora() > gestoAte && !reduzir.matches && Math.random() < dt * 0.35) {
       gestoAte = agora() + 3500; if (Math.random() < 0.65 && animar(null, { som: Math.random() < 0.3 })) {} else { const l = [...PET_GESTOS.comum.slice(0, 8), ...(PET_GESTOS[cfg.tipo] || []).filter((g) => !g[2] && !g[3])]; const [g, ms] = l[Math.floor(Math.random() * l.length)]; gesto(g, ms); }
     }
@@ -1025,7 +1257,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     if (alvo) {
       if (alvo.dinamico) { const p = alvo.dinamico(); if (!p) { alvo = null; parar(1500); } else { alvo.x = Math.max(0, Math.min(maxX(), p.x)); alvo.y = voa() ? Math.max(0, p.y || 0) : 0; } }
       if (alvo) {
-        const vmax = (voa() && (alvo.y > 2 || y > 2) ? (alvo.correr ? 260 : 160) : alvo.correr ? 210 : 62) * (1 - gordura() * 0.3);
+        const vmax = (voa() && (alvo.y > 2 || y > 2) ? (alvo.correr ? 260 : 160) : alvo.correr ? 210 : 62) * (1 - gordura() * 0.3) * (alvo.k || 1);
         const acel = alvo.correr ? 700 : 260, frear = alvo.dinamico ? 1e9 : acel * 1.3;
         const dx = alvo.x - x, dy = voa() ? alvo.y - y : 0, dist = Math.hypot(dx, dy);
         // acelera suave, freia antes de chegar
@@ -1042,7 +1274,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
           else setModo('parado', 0);
         } else { x += (dx / dist) * vel * dt; if (voa()) y += (dy / dist) * vel * dt; }
       }
-    } else if (agora() > ate && !jogo) {
+    } else if (agora() > ate && !jogo && !amigo) {
       if (modo === 'dormindo' || modo !== 'parado') { const estava = modo; setModo('parado', 1200 + Math.random() * 2000); }
       else escolher();
     }
@@ -1059,9 +1291,11 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
 
   // ----- interação: tocar (carinho), tocar duas vezes (truque), segurar e arrastar, esfregar -----
   function carinho(regiao = 'cafune') {
+    if (amigo) fimAmigo(true);
     ultimaInteracao = agora(); alvo = null; v = 0;
     const dormia = modo === 'dormindo';
     mais('a', regiao === 'rabo' ? -2 : regiao === 'abraco' ? 14 : 8);
+    if (cfg.som && (regiao === 'rabo' || Math.random() < 0.55)) setTimeout(() => petEfeito(dormia ? 'acordar' : regiao === 'abraco' ? 'abraco' : regiao === 'rabo' ? 'rabo' : 'carinho', { vol: 0.8 }), 120);
     if (dormia) { setModo('parado', 1500); animarParado('acorda'); return; }
     if (regiao !== 'cafune' || Math.random() < 0.7) { if (animarParado(regiao, 400)) { if (regiao !== 'rabo') petCoracoes(el, regiao === 'abraco' ? 12 : 5); navigator.vibrate?.(10); if (cfg.som && Math.random() < 0.5) petSom(cfg.tipo); return; } }
     if (cfg.som) petSom(cfg.tipo);
@@ -1094,8 +1328,9 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     try { el.setPointerCapture(e.pointerId); } catch {}
     const mover = (m) => {
       if (!arrastou && !abracou && Math.hypot(m.clientX - sx, m.clientY - sy) > 8) {
-        clearTimeout(segura); arrastou = true; segurado = true; pulo = false; pulosTramp = 0; alvo = null; v = 0; if (modo === 'caixa' || modo === 'pulando') setModo('parado'); if (jogo) fimJogo(); el.classList.add('pego');
-        if (cfg.som) petSom(cfg.tipo);
+        clearTimeout(segura); arrastou = true; segurado = true; pulo = false; pulosTramp = 0; alvo = null; v = 0; if (modo === 'caixa' || modo === 'pulando') setModo('parado'); if (jogo) fimJogo(); if (amigo) fimAmigo(true); el.classList.add('pego');
+        seguradoEm = mexeuEm = agora(); bal = 0; balV = 0; arrasto = { vx: 0, vy: 0, t: agora() }; delete el.dataset.anim; delete el.dataset.gesto;
+        if (cfg.som) { petEfeito('pegar'); if (Math.random() < 0.45) setTimeout(() => petSom(cfg.tipo), 160); }
       }
       if (!arrastou) return;
       const tt = agora(), d = Math.max(1, tt - ult.t);
@@ -1103,7 +1338,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       x = Math.max(0, Math.min(maxX(), m.clientX - ox));
       y = Math.max(0, Math.min(window.innerHeight - chaoY() - H(), window.innerHeight - m.clientY - oy - chaoY()));
       if (Math.abs(vel.x) > 0.05) dir = vel.x > 0 ? 1 : -1;
-      el.style.setProperty('--balanco', `${Math.max(-25, Math.min(25, -vel.x * 18)).toFixed(1)}deg`);
+      arrasto = { vx: vel.x, vy: vel.y, t: tt }; if (Math.hypot(vel.x, vel.y) > 0.25) mexeuEm = tt;
     };
     const soltar = (u) => {
       el.removeEventListener('pointermove', mover); el.removeEventListener('pointerup', soltar); el.removeEventListener('pointercancel', soltar);
@@ -1114,10 +1349,14 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
         return;
       }
       ultimaInteracao = agora();
-      segurado = false; el.classList.remove('pego'); el.style.setProperty('--balanco', '0deg');
+      segurado = false; el.classList.remove('pego', 'pego-rapido', 'pego-calmo'); css('--balanco', '0deg'); css('--estica', '1');
+      if (agora() - arrasto.t > 120) vel = { x: 0, y: 0 };
+      const forca = Math.hypot(vel.x, vel.y);
+      if (cfg.som && forca > 0.9) petEfeito('arremesso');
       if (voa()) { v = 0; irPara(x + vel.x * 260, y + 60); return; }
       vx = Math.max(-900, Math.min(900, vel.x * 1000));
-      if (y > chaoEm(centro()) + 1 || Math.abs(vx) > 250) { caindo = true; pulo = false; vy = Math.max(-200, Math.min(420, -vel.y * 320)); if (y <= 1) vy = Math.max(vy, 160); } else parar(1500);
+      girando = Math.abs(vx) > 520; giro = 0; somCaiu = false;
+      if (y > chaoEm(centro()) + 1 || Math.abs(vx) > 250) { caindo = true; pulo = false; vy = Math.max(-200, Math.min(420, -vel.y * 320)); if (y <= 1) vy = Math.max(vy, 160); el.classList.add('cai-sobe'); } else { pousar(false); parar(1500); }
     };
     el.addEventListener('pointermove', mover); el.addEventListener('pointerup', soltar); el.addEventListener('pointercancel', soltar);
   });
@@ -1135,6 +1374,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   function comemorar() { if (cfg.som) petSom(cfg.tipo); petSomExtra('pega'); el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz'); setTimeout(() => el.classList.remove('feliz'), 900); petCoracoes(el); }
   // Bolinha: ele corre atrás, traz de volta e espera você jogar de novo (clique ou arraste a bolinha).
   function bola(lanc) {
+    for (const o of outros()) o.convite('acompanhar', api);
     const b = document.createElement('div'); b.className = 'pet-bola'; b.innerHTML = PET_ITENS.bola.svg; document.body.appendChild(b);
     const daEsq = centro() > window.innerWidth / 2;
     const o = lanc ? { x: lanc.x - 12, y: lanc.y, vx: lanc.vx, vy: lanc.vy, t0: agora(), quiques: 0 } : { x: daEsq ? -20 : window.innerWidth + 20, y: window.innerHeight * 0.35, vx: (daEsq ? 1 : -1) * (320 + Math.random() * 220), vy: 120, t0: agora(), quiques: 0 };
@@ -1263,15 +1503,16 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   }
 
   // ----- chão: clicar chama até ali; dois cliques jogam a bolinha -----
-  const piso = document.createElement('div'); piso.className = 'pet-piso'; piso.setAttribute('aria-hidden', 'true'); document.body.appendChild(piso);
+  const piso = document.createElement('div'); piso.className = 'pet-piso'; piso.setAttribute('aria-hidden', 'true'); if (!segundo) document.body.appendChild(piso);
   let pisoT = 0;
   piso.addEventListener('click', (ev) => {
     const px = ev.clientX; clearTimeout(pisoT);
-    if (ev.detail >= 2) { if (jogo) fimJogo(); ultimaInteracao = agora(); const lado = px > centro() ? 1 : -1; bola({ x: px, y: 160, vx: lado * (120 + Math.random() * 200), vy: 260 }); return; }
+    if (ev.detail >= 2) { if (jogo) fimJogo(); if (amigo) fimAmigo(true); ultimaInteracao = agora(); const lado = px > centro() ? 1 : -1; bola({ x: px, y: 160, vx: lado * (120 + Math.random() * 200), vy: 260 }); return; }
     pisoT = setTimeout(() => {
       if (jogo || segurado) return; ultimaInteracao = agora();
       const ty = voa() ? Math.max(0, window.innerHeight - ev.clientY - chaoY() - H() / 2) : 0;
       irPara(px - W() / 2, ty, { correr: Math.abs(px - centro()) > 300, aoChegar: () => { dir = px >= centro() ? 1 : -1; animarParado('chamado'); } });
+      for (const o of outros()) o.convite('vem', api, px);
     }, 260);
   });
   // ----- reage ao que você faz no site -----
@@ -1281,7 +1522,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     const r = ev.target.getBoundingClientRect(); olhar = { x: r.left + Math.min(r.width, 30 + ev.target.value.length * 8), y: r.top + r.height / 2, t: agora() };
     const nome = (cfg.nome || '').trim().toLowerCase();
     if (nome.length > 1 && ev.target.value.toLowerCase().includes(nome) && agora() - digitouEm > 8000) { digitouEm = agora(); setTimeout(() => animarParado('chamado'), 200); if (cfg.som) petSom(cfg.tipo); return; }
-    if (agora() - digitouEm > 9000 && modo === 'parado' && Math.random() < 0.5) { digitouEm = agora(); animarParado('digitar'); }
+    if (agora() - digitouEm > 9000 && modo === 'parado' && Math.random() < 0.5) { digitouEm = agora(); animarParado('digitar'); if (cfg.som && Math.random() < 0.3) petEfeito('curioso', { vol: 0.7 }); }
   });
   let rolouEm = 0;
   window.addEventListener('wheel', (ev) => { if (!ativo || Math.abs(ev.deltaY) < 90 || agora() - rolouEm < 6000 || segurado) return; rolouEm = agora(); if (Math.random() < 0.35 && modo !== 'dormindo') animarParado('rolagem'); }, { passive: true });
@@ -1296,7 +1537,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   const nivel = () => Math.floor(Math.sqrt((cfg.treino?.xp || 0) / 3));
   function comando(k) {
     if (!ativo) return { ok: false };
-    if (jogo) fimJogo();
+    if (jogo) fimJogo(); if (amigo) fimAmigo(true);
     ultimaInteracao = agora(); ultimaAcao = agora();
     if (modo === 'dormindo') { setModo('parado', 1200); animarParado('acorda'); return { ok: false, msg: 'Acordou agora... tenta de novo.' }; }
     const base = { gato: 0.42, coelho: 0.5, passaro: 0.55, cavalo: 0.6, cachorro: 0.68 }[cfg.tipo] || 0.5;
@@ -1304,29 +1545,29 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     const chance = Math.min(0.97, base + nivel() * 0.07 + mod + (agora() - petiscoEm < 20000 ? 0.15 : 0));
     alvo = null; v = 0; dir = mouse && mouse.x >= centro() ? 1 : dir;
     if (Math.random() < chance) {
-      animarParado('cmd-' + k, 300); mais('a', 3); mais('e', -2); ultimoCmd = agora();
+      animarParado('cmd-' + k, 300); if (cfg.som) setTimeout(() => petEfeito('truque', { vol: 0.8 }), 450); mais('a', 3); mais('e', -2); ultimoCmd = agora();
       const xp = (cfg.treino?.xp || 0) + 1, antes = nivel(); salvar({ treino: { ...(cfg.treino || {}), xp } });
       const depois = Math.floor(Math.sqrt(xp / 3));
       return { ok: true, msg: depois > antes ? `Subiu para o nível ${depois} de treino!` : '' };
     }
-    animarParado('recusa'); balao(null, '?', 1400);
+    animarParado('recusa'); balao(null, '?', 1400); if (cfg.som && Math.random() < 0.6) setTimeout(() => petEfeito('recusa', { vol: 0.8 }), 300);
     return { ok: false, msg: humorAtual === 'sonolento' ? 'Está com sono demais para truques.' : humorAtual === 'faminto' ? 'Com fome não rola... que tal um petisco?' : cfg.tipo === 'gato' ? 'Gato é assim: hoje não.' : 'Não foi dessa vez. Tenta de novo!' };
   }
   let petiscoEm = 0;
   function petisco() {
     if (!ativo) return;
-    if (jogo) fimJogo();
+    if (jogo) fimJogo(); if (amigo) fimAmigo(true);
     ultimaInteracao = agora(); petiscoEm = agora();
     const t = document.createElement('div'); t.className = 'pet-petisco'; t.innerHTML = petPote('racao').replace(/<path[^>]*d="M3 10[\s\S]*$/, '</svg>');
     const px = centro() + dir * W() * 0.3; t.style.left = `${px - 8}px`; t.style.bottom = `${chaoY() + y + H() * 1.6}px`; document.body.appendChild(t);
     alvo = null; v = 0; setModo('parado', 1600);
-    setTimeout(() => { t.remove(); animarParado('petisco'); if (cfg.som) { petSomExtra('mastiga'); } petCoracoes(el, 4); mais('a', 10); mais('e', 3);
+    setTimeout(() => { t.remove(); animarParado('petisco'); if (cfg.som) { petEfeito('petisco'); } petCoracoes(el, 4); mais('a', 10); mais('e', 3);
       const nb = Math.min(100, barriga() + 6), comeuEm = Date.now() - ((100 - nb) / 9) * 3600000;
       if (agora() - ultimoCmd < 15000) salvar({ treino: { ...(cfg.treino || {}), xp: (cfg.treino?.xp || 0) + 1 }, comeuEm });
       else salvar({ comeuEm }); }, 520);
   }
   function chamar() {
-    if (!ativo) return; if (jogo) fimJogo(); ultimaInteracao = agora();
+    if (!ativo) return; if (jogo) fimJogo(); if (amigo) fimAmigo(true); ultimaInteracao = agora();
     if (modo === 'dormindo') { setModo('parado', 800); }
     const ex = mouse && agora() - mouse.t < 30000 ? mouse.x : window.innerWidth / 2;
     irPara(ex - W() / 2, voa() ? 120 : 0, { correr: true, aoChegar: () => { dir = ex >= centro() ? 1 : -1; animarParado('chamado'); if (cfg.som) petSom(cfg.tipo); } });
@@ -1334,7 +1575,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
 
   // ----- comida -----
   function darComida(k) {
-    if (jogo) fimJogo();
+    if (jogo) fimJogo(); if (amigo) fimAmigo(true);
     const f = PET_COMIDAS.find((c) => c.k === k) || PET_COMIDAS[0];
     const p = document.createElement('div'); p.className = 'pet-pote'; p.innerHTML = petPote(f.k);
     const w = 48 * escala(); let px = centro() + dir * (130 + Math.random() * 80);
@@ -1344,21 +1585,254 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     const meio = px + w / 2;
     setTimeout(() => irPara(xJunto(meio), 0, { correr: true, aoChegar: () => {
       dir = meio >= centro() ? 1 : -1; setModo('comendo', 4200); p.classList.add('comendo'); ultimaInteracao = agora(); mais('a', 8); mais('e', 6);
-      if (cfg.som) { petSomExtra('mastiga'); setTimeout(() => petSomExtra('mastiga'), 900); setTimeout(() => petSomExtra('mastiga'), 1900); }
+      if (cfg.som) { petSomExtra('mastiga'); setTimeout(() => petEfeito('comer'), 900); setTimeout(() => petSomExtra('mastiga'), 1900); setTimeout(() => petEfeito('comer'), 3000); }
       setTimeout(() => { p.classList.add('vazio'); comemorar(); salvar({ comeuEm: Date.now(), peso: +Math.min(1, gordura() + 0.18).toFixed(3), pesoEm: Date.now() }); setTimeout(() => { gordoAte = 0; }, 400); setTimeout(() => p.remove(), 900); setTimeout(() => animarParado('comida'), 300); }, 4200);
     } }), 450);
   }
 
+  // ----- arrastar, cair e pousar -----
+  // Pendurado: balança como um pêndulo com mola, estica quando puxado e esperneia; parado no colo, relaxa.
+  function balancar(dt) {
+    if (agora() - arrasto.t > 70) { const k = Math.pow(0.004, dt); arrasto.vx *= k; arrasto.vy *= k; }
+    const alvoB = Math.max(-38, Math.min(38, -arrasto.vx * 24));
+    balV += ((alvoB - bal) * 110 - balV * 6.5) * dt; bal = Math.max(-50, Math.min(50, bal + balV * dt));
+    const rap = Math.hypot(arrasto.vx, arrasto.vy);
+    css('--balanco', `${bal.toFixed(1)}deg`); css('--estica', (1 + Math.min(0.24, Math.abs(arrasto.vy) * 0.14)).toFixed(3));
+    const rapido = rap > 1.1, calmo = agora() - mexeuEm > 2200 && Math.abs(balV) < 10;
+    if (el.classList.contains('pego-rapido') !== rapido) el.classList.toggle('pego-rapido', rapido);
+    if (el.classList.contains('pego-calmo') !== calmo) el.classList.toggle('pego-calmo', calmo);
+    if (rap > 1.5 && agora() > somArrasto && cfg.som) { somArrasto = agora() + 700; petEfeito('arrastar', { vol: Math.min(1.2, rap / 2) }); }
+  }
+  // Nuvenzinhas de poeira no chão (pouso, corrida).
+  function poeira(n, lado = 0) {
+    if (reduzir.matches) return;
+    const base = chaoY() + y, cx = centro();
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('span'); p.className = 'pet-poeira';
+      const sx = lado ? lado * (0.2 + Math.random() * 0.25) : (i % 2 ? 1 : -1) * (0.15 + Math.random() * 0.3);
+      p.style.left = `${(cx + sx * W() - 7).toFixed(0)}px`; p.style.bottom = `${(base - 2).toFixed(0)}px`;
+      p.style.setProperty('--dx', `${((lado || Math.sign(sx)) * (14 + Math.random() * 22)).toFixed(0)}px`); p.style.setProperty('--s', (0.6 + Math.random() * 0.8).toFixed(2));
+      document.body.appendChild(p); setTimeout(() => p.remove(), 650);
+    }
+  }
+  // Tontinho: estrelas girando em volta da cabeça.
+  function tontear(ms = 1700) {
+    let e = el.querySelector('.pet-estrelas');
+    if (!e) { e = document.createElement('span'); e.className = 'pet-estrelas'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<i>✦</i><i>★</i><i>✦</i>'; el.appendChild(e); }
+    el.classList.add('tonto'); clearTimeout(tontear.t); tontear.t = setTimeout(() => el.classList.remove('tonto'), ms);
+    if (cfg.som) setTimeout(() => petEfeito('tontura', { vol: 0.8 }), 260);
+  }
+  function aterrissar(imp) {
+    el.classList.remove('cai-desce', 'cai-sobe'); girando = false; giro = 0; css('--giro', '0deg');
+    const forte = imp > 880;
+    pousar(false); poeira(imp > 600 ? 6 : 3); navigator.vibrate?.(forte ? 25 : 8);
+    if (cfg.som) petEfeito(forte ? 'pousoForte' : 'pousoMacio');
+    parar(forte ? 2600 : 1400); sustoAte = agora() + 2500;
+    if (forte) { tontear(); setTimeout(() => animarParado('pouso'), 1800); } else setTimeout(() => animarParado('pouso'), 450);
+    for (const o of outros()) { const I = o.info(); if (I.ativo && Math.abs(I.cx - centro()) < (W() + I.w) * 0.45 && I.y < 12) o.convite('susto', api); }
+  }
+
+  // ----- dois bichinhos -----
+  const outros = () => PET_MUNDOS.filter((m) => m !== api && m.info().ativo);
+  function info() {
+    return { ativo, x, cx: x == null ? 0 : centro(), w: W(), y, dir, v, modo, alvo: alvo ? Math.round(alvo.x) : null, tipo: cfg.tipo, voa: voa(), seg: segurado, caindo, jogo: !!jogo, amigo: amigo?.tipo || '',
+      livre: ativo && !segurado && !caindo && !jogo && !amigo && !editando && modo !== 'caixa' && modo !== 'pulando', dormindo: modo === 'dormindo' };
+  }
+  function amigoLivre() {
+    if (!cfg.andar || jogo || amigo) return null;
+    return outros().find((o) => { const I = o.info(); return I.livre || (I.dormindo && humorAtual === 'sonolento'); }) || null;
+  }
+  function fimAmigo(cancelado) {
+    const a = amigo; amigo = null; el.classList.remove('na-briga');
+    if (!a) return;
+    if (a.limpar) a.limpar();
+    if (a.com) a.com.convite(cancelado ? 'cancela' : 'solta', api);
+    if (alvo?.dinamico) { alvo = null; parar(1500); }
+  }
+  const virarPara = (I) => { dir = I.cx >= centro() ? 1 : -1; };
+  const perto = (I, k = 0.35) => Math.abs(I.cx - centro()) < (W() + I.w) * k;
+  // Começa uma brincadeira com o outro bichinho.
+  function brincarCom(o, tipo, extra = {}) {
+    if (!o) return false;
+    const I = o.info(); if (!I.ativo) return false;
+    const sorteia = (l) => l[Math.floor(Math.random() * l.length)];
+    if (!tipo) {
+      if (I.dormindo || (humorAtual === 'sonolento' && I.livre)) tipo = 'soneca';
+      else {
+        const l = [['pega', 4], ['lutinha', 3], ['cheirar', 2.5], ['cutucar', 2], ['carinho', 2], ['pulaSapo', I.voa || voa() ? 0 : 1.6], ['conversa', 1.6]];
+        if (humorAtual === 'animado') l[0][1] += 3, l[1][1] += 2; if (humorAtual === 'carente') l[4][1] += 4;
+        let r = Math.random() * l.reduce((a, b) => a + b[1], 0); tipo = 'pega'; for (const [k, p] of l) if ((r -= p) < 0) { tipo = k; break; }
+      }
+    }
+    if (tipo !== 'soneca' && !I.livre) return false;
+    ultimaAcao = agora();
+    if (tipo === 'pega') {
+      const rodada = extra.rodada || 1;
+      amigo = { tipo: 'pega', com: o, ate: agora() + 9000, rodada, desde: agora(), id: ++PET_sessao }; const sid = amigo.id;
+      if (!o.convite('fugir', api, 9000)) { amigo = null; return false; }
+      if (cfg.som) petEfeito('pegaPega', { vol: 0.8 });
+      if (rodada === 1) balao(null, sorteia(['Tá com você!', 'Pega!', 'Vem cá!']), 1600);
+      alvo = null; v = 0; setModo('parado', 700); virarPara(I);
+      setTimeout(() => { if (amigo?.id === sid) irPara(x, 0, { correr: true, k: 1.15 + Math.random() * 0.1, dinamico: () => {
+        if (!amigo || amigo.tipo !== 'pega') return null;
+        const J = o.info(); if (!J.ativo || J.seg) { fimAmigo(true); return null; }
+        if (agora() - amigo.desde > 900 && perto(J, 0.32) && J.y < 30 && (voa() ? Math.abs(J.y - y) < 40 : true)) { setTimeout(() => pegou(o, rodada), 0); return null; }
+        return { x: J.cx - W() / 2 - Math.sign(J.cx - centro()) * W() * 0.25, y: voa() ? J.y : 0 };
+      } }); }, 650);
+      return true;
+    }
+    // os outros começam indo até o amigo
+    const junto = (dist, aoChegar, correr = false) => {
+      amigo = { tipo, com: o, ate: agora() + 12000, id: ++PET_sessao };
+      if (!o.convite('espera', api, 12000)) { amigo = null; return false; }
+      const sid = amigo.id, chegou = () => { if (amigo?.id === sid) aoChegar(o.info(), sid); };
+      irPara(x, 0, { correr: correr || Math.abs(I.cx - centro()) > 260, aoChegar: chegou, dinamico: () => {
+        if (!amigo) return null; const J = o.info(); if (!J.ativo || J.seg) { fimAmigo(true); return null; }
+        const lado = J.cx >= centro() ? -1 : 1, tx = Math.max(0, Math.min(maxX(), J.cx + lado * (W() / 2 + J.w / 2) * dist - W() / 2));
+        if (Math.abs(tx - x) < 3) { setTimeout(chegou, 0); return null; }
+        return { x: tx, y: 0 };
+      } });
+      return true;
+    };
+    if (tipo === 'lutinha') return junto(0.62, (J0, sid) => {
+      const J = o.info(); virarPara(J); amigo.ate = agora() + 3200;
+      setModo('lutinha', 2900); o.convite('lutinha', api, 2900); el.classList.add('na-briga');
+      const nuvem = document.createElement('div'); nuvem.className = 'pet-briga'; nuvem.setAttribute('aria-hidden', 'true');
+      nuvem.innerHTML = '<i></i><i></i><i></i><i></i><b>✦</b><b>★</b><b>✦</b><b>✸</b>';
+      nuvem.style.left = `${((centro() + J.cx) / 2 - 50).toFixed(0)}px`; nuvem.style.bottom = `${(chaoY() + 4).toFixed(0)}px`; document.body.appendChild(nuvem);
+      if (cfg.som) { petEfeito('lutinha'); setTimeout(() => petTocar('nuvemBriga'), 500); setTimeout(() => petTocar('rosnadinho'), 1300); setTimeout(() => petTocar('pow'), 2100); }
+      amigo.limpar = () => nuvem.remove();
+      setTimeout(() => { nuvem.classList.add('some'); setTimeout(() => nuvem.remove(), 400); if (amigo?.id !== sid) return; amigo.limpar = null; fimAmigo();
+        el.classList.remove('na-briga'); if (Math.random() < 0.5) comemorar(); else animarParado('cafune'); }, 2900);
+    }, true);
+    if (tipo === 'cheirar') return junto(0.5, (J0, sid) => {
+      const J = o.info(); virarPara(J); setModo('cheirando', 2400); amigo.ate = agora() + 2600;
+      if (cfg.som) petTocar('fungaFunga');
+      o.convite('cheirado', api);
+      setTimeout(() => { if (amigo?.id === sid) { fimAmigo(); if (Math.random() < 0.35) o.convite('perseguir', api, 1); } }, 2400);
+    });
+    if (tipo === 'cutucar') return junto(0.55, (J0, sid) => {
+      const J = o.info(); virarPara(J); setModo('brincando', 1400); amigo.ate = agora() + 1600;
+      setTimeout(() => { if (cfg.som) petTocar('boop'); o.convite('cutucado', api); }, 350);
+      setTimeout(() => { if (amigo?.id === sid) { fimAmigo(); if (Math.random() < 0.6) o.convite('perseguir', api, 1); } }, 1400);
+    });
+    if (tipo === 'carinho') return junto(0.5, (J0, sid) => {
+      const J = o.info(); virarPara(J); setModo('cheirando', 1800); amigo.ate = agora() + 2200;
+      setTimeout(() => { if (cfg.som) petTocar('beijo'); o.convite('carinho', api); petCoracoes(el, 3); }, 700);
+      setTimeout(() => { if (amigo?.id === sid) { fimAmigo(); animarParado('cafune'); } }, 1800);
+    });
+    if (tipo === 'conversa') return junto(1.15, (J0, sid) => {
+      const J = o.info(); virarPara(J); amigo.ate = agora() + 5200; setModo('parado', 5200); o.convite('conversa', api, 5200);
+      const falas = ['!', '?', '♪', '♥', '...', '!!', '?!'];
+      [0, 1700, 3400].forEach((t) => setTimeout(() => { if (amigo?.id !== sid) return; balao(null, sorteia(falas), 1200); if (cfg.som) petSom(cfg.tipo); }, t));
+      setTimeout(() => { if (amigo?.id === sid) fimAmigo(); }, 5000);
+    });
+    if (tipo === 'soneca') return junto(0.78, (J0, sid) => {
+      const J = o.info(); dir = J.cx >= centro() ? 1 : -1; amigo.ate = agora() + 200;
+      setTimeout(() => { fimAmigo(); setModo('dormindo', 16000 + Math.random() * 9000); petCoracoes(el, 3); if (cfg.som && Math.random() < 0.5) petEfeito('dormir', { vol: 0.6 }); if (!J.dormindo) o.convite('soneca', api); }, 0);
+    });
+    if (tipo === 'pulaSapo') {
+      amigo = { tipo, com: o, ate: agora() + 8000, id: ++PET_sessao }; const sid = amigo.id;
+      if (!o.convite('espera', api, 8000)) { amigo = null; return false; }
+      const J0 = o.info(), lado = J0.cx >= centro() ? 1 : -1, fimX = Math.max(0, Math.min(maxX(), J0.cx + lado * J0.w * 1.6 - W() / 2));
+      let pulou = false;
+      if (cfg.som) petEfeito('pulo', { vol: 0.6 });
+      const fimPulo = () => setTimeout(() => { if (amigo?.id === sid) { fimAmigo(); comemorar(); if (Math.random() < 0.5) o.convite('perseguir', api, 1); } }, pulo ? 500 : 0);
+      irPara(x, 0, { correr: true, aoChegar: fimPulo, dinamico: () => {
+        if (!amigo) return null; const J = o.info();
+        if (!pulou && Math.abs(J.cx - centro()) < (W() + J.w) * 0.62) { pulou = true; pulo = true; vy = 700; o.convite('abaixa', api); if (cfg.som) petTocar('pulaSapo'); }
+        if (Math.abs(fimX - x) < 3 && !pulo) { fimPulo(); return null; }
+        return { x: fimX, y: 0 };
+      } });
+      return true;
+    }
+    return false;
+  }
+  // Pegou o amigo no pega-pega: festa e, às vezes, trocam de papel.
+  function pegou(o, rodada) {
+    if (!amigo || amigo.tipo !== 'pega') return;
+    amigo = null; parar(1800); virarPara(o.info());
+    if (cfg.som) petTocar(Math.random() < 0.5 ? 'pegaPega' : 'boop');
+    balao(null, ['Peguei!', 'Tá com você!', 'Achei!'][Math.floor(Math.random() * 3)], 1500); petCoracoes(el, 3);
+    o.convite('pego', api);
+    if (rodada < 3 && Math.random() < 0.75) setTimeout(() => o.convite('perseguir', api, rodada + 1), 1100);
+  }
+  // Resposta quando o outro bichinho chama para brincar.
+  function convite(tipo, de, arg) {
+    if (!ativo) return false;
+    const I = de.info(), s0 = amigo;
+    if (tipo === 'solta') { if (amigo && amigo.com === de && amigo.tipo !== 'acompanhar') { const din = alvo?.dinamico; amigo = null; el.classList.remove('na-briga'); if (din) { alvo = null; parar(1500); } } return true; }
+    if (tipo === 'cancela') { if (amigo && amigo.com === de) { amigo = null; el.classList.remove('na-briga'); if (alvo?.dinamico) alvo = null; parar(1500); } return true; }
+    if (tipo === 'susto') { if (segurado || caindo) return false; sustoAte = agora() + 2000; alvo = null; v = 0; gesto('assusta'); if (cfg.som) petEfeito('susto', { vol: 0.8 }); if (!voa()) { pulo = true; vy = 380; } return true; }
+    if (tipo === 'vem') { if (segurado || caindo || jogo || amigo || !cfg.andar) return false; const px = arg + (Math.random() < 0.5 ? -1 : 1) * (W() * 0.9 + Math.random() * 40); setTimeout(() => irPara(px - W() / 2, 0, { correr: Math.abs(px - centro()) > 300, aoChegar: () => { virarPara(de.info()); animarParado('chamado'); } }), 250 + Math.random() * 400); return true; }
+    if (tipo === 'acompanhar') {
+      if (segurado || caindo || jogo || !cfg.andar) return false; if (amigo) fimAmigo(true);
+      amigo = { tipo: 'acompanhar', com: de, ate: agora() + 60000, retomar: () => {
+        const J = de.info(); if (!J.jogo || !J.ativo) { fimAmigo(); animarParado(null); return; }
+        const tx = Math.max(0, Math.min(maxX(), J.cx - W() / 2 - (J.dir || 1) * J.w * 0.95));
+        if (Math.abs(tx - x) > 40) irPara(tx, 0, { correr: Math.abs(tx - x) > 140 }); else if (modo === 'parado') dir = J.cx >= centro() ? 1 : -1;
+      } };
+      return true;
+    }
+    if (tipo === 'perseguir') { if (!info().livre) return false; return brincarCom(de, 'pega', { rodada: arg || 1 }); }
+    if (tipo === 'pego') { if (amigo?.com === de) amigo = null; alvo = null; v = 0; parar(1600); virarPara(I); gesto('assusta'); if (cfg.som && Math.random() < 0.6) petSom(cfg.tipo); return true; }
+    if (tipo === 'cheirado') { setTimeout(() => { if (!s0 || amigo !== s0) return; virarPara(de.info()); if (Math.random() < 0.6) gesto(cfg.tipo === 'cachorro' ? 'abana' : 'olha'); else animarParado('cafune'); }, 500); return true; }
+    if (tipo === 'cutucado') { if (amigo?.com !== de) return false; virarPara(I); gesto('saltinho'); if (cfg.som && Math.random() < 0.5) petEfeito('susto', { vol: 0.6 }); setTimeout(() => { if (s0 && amigo === s0) { amigo = null; parar(1200); } }, 900); return true; }
+    if (tipo === 'carinho') { virarPara(I); petCoracoes(el, 5); setTimeout(() => { if (s0 && amigo === s0) { amigo = null; } animarParado('cafune'); }, 200); mais('a', 6); return true; }
+    if (tipo === 'abaixa') { gesto('agacha'); setTimeout(() => { if (s0 && amigo === s0) { amigo = null; parar(1500); virarPara(de.info()); } }, 1300); return true; }
+    if (tipo === 'soneca') { if (segurado || caindo || jogo || modo === 'dormindo' || !(humorAtual === 'sonolento' || energia < 60 || Math.random() < 0.5)) return false; alvo = null; v = 0; virarPara(I); setModo('dormindo', 14000 + Math.random() * 8000); return true; }
+    if (tipo === 'lutinha') { virarPara(I); alvo = null; v = 0; setModo('lutinha', arg); el.classList.add('na-briga'); setTimeout(() => { el.classList.remove('na-briga'); if (s0 && amigo === s0) amigo = null; if (Math.random() < 0.5) animarParado('cafune'); else comemorar(); }, arg); return true; }
+    if (tipo === 'conversa') {
+      virarPara(I); alvo = null; v = 0; setModo('parado', arg);
+      [850, 2550, 4250].forEach((t) => setTimeout(() => { if (!s0 || amigo !== s0) return; balao(null, ['!', '?', '♪', '♥', 'Hm!', '!!'][Math.floor(Math.random() * 6)], 1200); if (cfg.som) petSom(cfg.tipo); }, t));
+      setTimeout(() => { if (s0 && amigo === s0) amigo = null; }, arg); return true;
+    }
+    // fugir e espera precisam de um bichinho livre
+    const I2 = info();
+    if (!I2.livre && !(tipo === 'espera' && I2.dormindo)) return false;
+    if (tipo === 'espera') { amigo = { tipo: 'espera', com: de, ate: agora() + arg }; alvo = null; v = 0; if (modo !== 'dormindo') setModo('parado', arg); return true; }
+    if (tipo === 'fugir') {
+      amigo = { tipo: 'fugir', com: de, ate: agora() + arg }; if (modo === 'dormindo') setModo('parado');
+      if (cfg.som && Math.random() < 0.6) setTimeout(() => petSom(cfg.tipo), 200);
+      let alvoX = null;
+      irPara(x, 0, { correr: true, dinamico: () => {
+        if (!amigo || amigo.tipo !== 'fugir') return null;
+        const J = de.info(), L = maxX(), lado = J.cx < centro() ? 1 : -1;
+        if (alvoX == null || Math.abs(alvoX - x) < 40) alvoX = lado > 0 ? L * (0.75 + Math.random() * 0.25) : L * Math.random() * 0.25;
+        const encurralado = (x > L - 24 || x < 24) && Math.abs(J.cx - centro()) < W() * 1.5;
+        if (encurralado && !pulo && !voa() && Math.random() < 0.5) { pulo = true; vy = 720; alvoX = lado > 0 ? J.x - W() * 1.3 : J.x + J.w * 1.3; if (cfg.som) petEfeito('pulo', { vol: 0.6 }); }
+        return { x: alvoX, y: voa() ? 60 + Math.random() * 40 : 0 };
+      } });
+      return true;
+    }
+    return false;
+  }
+  // Os dois se olham, não ficam um em cima do outro e se assustam quando o outro é jogado.
+  function convivio(dt) {
+    const os = outros(); if (!os.length) return;
+    for (const o of os) {
+      const I = o.info();
+      if (I.seg || I.caindo) { olhar = { x: I.cx, y: window.innerHeight - chaoY() - I.y - H() * 0.5, t: agora() }; continue; }
+      if (alvo || amigo || modo !== 'parado' || segurado || pulo || !I.ativo || I.amigo || I.modo !== 'parado' || PET_MUNDOS.indexOf(api) < PET_MUNDOS.indexOf(o)) continue;
+      if (Math.abs(I.cx - centro()) < (W() + I.w) * 0.3 && Math.abs(I.y - y) < 20) {
+        sobreposto += dt;
+        if (sobreposto > 1.2 && cfg.andar) { sobreposto = 0; const lado = centro() >= I.cx ? 1 : -1; let nx = x + lado * (W() * 0.8 + Math.random() * 40); if (nx < 0 || nx > maxX()) nx = x - lado * (W() * 0.8 + 40); irPara(nx, 0); }
+      } else sobreposto = 0;
+    }
+  }
+
   // ----- API -----
   if (!raf) raf = requestAnimationFrame(passo);
-  window.addEventListener('resize', () => { chaveItens = ''; desenharItens(); });
-  return {
+  window.addEventListener('resize', () => { chaveItens = ''; desenharItens(); medAte = 0; });
+  const api = {
+    info, convite,
+    brincarCom(tipo) { const o = outros()[0]; if (o && ativo) { if (amigo) fimAmigo(true); if (jogo) fimJogo(); if (amigo) fimAmigo(true); return brincarCom(o, tipo); } return false; },
     atualizar(novo, visivel) {
       const tipoAntes = cfg.tipo; cfg = { ...PET_PADRAO, ...novo };
-      ativo = !!visivel; el.hidden = !ativo; chao.hidden = !ativo; frenteEl.hidden = !ativo; piso.hidden = !ativo;
-      if (!ativo) { if (jogo) fimJogo(); return; }
+      ativo = !!visivel; el.hidden = !ativo; if (!segundo) { chao.hidden = !ativo; frenteEl.hidden = !ativo; piso.hidden = !ativo; }
+      if (!ativo) { if (jogo) fimJogo(); if (amigo) fimAmigo(true); return; }
       if (tipoAntes !== cfg.tipo) { y = 0; alvo = null; parar(800); }
-      desenhar(); desenharItens();
+      desenhar(); desenharItens(); medAte = 0;
     },
     barriga, darComida, gordura, comando, petisco, chamar,
     get humor() { return humorAtual; }, get energia() { return energia; }, get alegria() { return alegria; }, get nivel() { return nivel(); },
@@ -1372,8 +1846,10 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       if (tipo === 'comemora') { alvo = null; v = 0; setModo('parado', 2600); comemorar(); }
       else if (tipo === 'atento') { if (modo === 'dormindo') setModo('parado', 2000); gesto('olha'); }
     },
-    brincar(k) { if (jogo) fimJogo(); ({ bola, cacar, bolhas })[k]?.(); },
+    brincar(k) { if (jogo) fimJogo(); if (amigo) fimAmigo(true); ({ bola, cacar, bolhas })[k]?.(); },
     arrumar(sim) { editando = sim; chaveItens = ''; desenharItens(); },
     get editando() { return editando; },
   };
+  PET_MUNDOS.push(api);
+  return api;
 }
