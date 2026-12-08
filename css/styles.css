@@ -11,9 +11,9 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141210; --soft: #1e1b18; --ink: #ede6dc; --muted: #9a9086; --line: #2b2622;
+  --bg: #252220; --soft: #2f2b28; --ink: #f1ebe2; --muted: #aaa093; --line: #3b3632;
   --accent: #e2ad74; --accent-ink: #1a140f; --extra: #f0915e; --ok: #8cc28a; --neg: #ee8577;
-  --surface: #1b1815; --shadow: 0 24px 70px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 240, 220, .04);
+  --surface: #2e2a27; --shadow: 0 24px 70px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 240, 220, .04);
 }
 
 * { box-sizing: border-box; }
@@ -565,7 +565,7 @@ body:has(.pet:not([hidden])) .page { padding-bottom: 170px; }
 :root[data-theme="dark"] .addbig > svg { color: var(--accent-ink); }
 :root[data-theme="dark"] .toast { background: #f1e9de; color: #1a140f; }
 :root[data-theme="dark"] .pet { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .5)); }
-:root[data-theme="dark"] .dlg::backdrop { background: rgba(0, 0, 0, .6); }
+:root[data-theme="dark"] .dlg::backdrop { background: rgba(10, 8, 6, .5); }
 :root[data-theme="dark"] .go.stop { background: var(--extra); border-color: var(--extra); color: #1a140f; }
 
 /* ======== Bichinho: acabamento profissional ======== */

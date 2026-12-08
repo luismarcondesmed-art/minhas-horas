@@ -55,7 +55,7 @@ const dayLabel = (iso) => { const d = parseISO(iso), h = hojeISO(), ontem = toIS
 function aplicarTema() {
   const t = prefs.tema || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = t;
-  $('meta[name=theme-color]').content = t === 'dark' ? '#141210' : '#ffffff';
+  $('meta[name=theme-color]').content = t === 'dark' ? '#252220' : '#ffffff';
   $('#btnTema').innerHTML = t === 'dark' ? I.sun : I.moon;
   $('#btnTema').title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
 }
