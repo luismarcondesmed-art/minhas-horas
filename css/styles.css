@@ -656,3 +656,248 @@ body:has(.pet:not([hidden])) .page { padding-bottom: 170px; }
 @keyframes cabecada { 35% { translate: 0 6px; scale: 1.08 .9; } 100% { translate: 0 0; scale: 1 1; } }
 .item-bola > svg, .item-novelo > svg { transform: rotate(var(--giro, 0deg)); }
 @media (prefers-reduced-motion: reduce) { .pet.bate *, .pet.cabecada * { animation: none !important; } }
+
+/* ---------- gestos (dezenas por bicho) ---------- */
+.pet-barriga { transform-box: fill-box; transform-origin: 50% 100%; }
+.pet-lingua { transform-box: fill-box; transform-origin: 50% 0; }
+.pet[data-gesto="espirra"] .pet-frente .pet-tudo { animation: gEspirra 1s ease-in-out; }
+.pet[data-gesto="sacode"] .pet-frente .pet-tudo { animation: gSacode .9s ease-in-out; }
+.pet[data-gesto="inclina"] .pet-frente .pet-cabeca { animation: gInclina 1.6s ease-in-out; }
+.pet[data-gesto="cochila"] .pet-frente .pet-cabeca { animation: gCochila 2.4s ease-in-out; }
+.pet[data-gesto="cochila"] .pet-frente .pet-olhos { animation: gFecha 2.4s ease-in-out; }
+.pet[data-gesto="suspira"] .pet-frente .pet-tudo { animation: gSuspira 1.8s ease-in-out; }
+.pet[data-gesto="assusta"] .pet-frente .pet-tudo { animation: gAssusta .7s cubic-bezier(.2,.9,.3,1.2); }
+.pet[data-gesto="assusta"] .pet-frente .pet-olhos { animation: gArregala .7s; }
+.pet[data-gesto="danca"] .pet-frente .pet-tudo { animation: gDanca 2s ease-in-out; }
+.pet[data-gesto="saltinho"] .pet-frente .pet-tudo { animation: gSaltinho .9s ease-in-out; }
+.pet[data-gesto="olhacima"] .pet-frente .pet-cabeca { animation: gOlhaCima 1.6s ease-in-out; }
+.pet[data-gesto="olhacima"] .pet-frente .pet-olhos { animation: gOlhosCima 1.6s ease-in-out; }
+.pet[data-gesto="olhabaixo"] .pet-frente .pet-cabeca { animation: gOlhaBaixo 1.5s ease-in-out; }
+.pet[data-gesto="fareja"] .pet-frente .pet-cabeca { animation: gFareja 1.2s linear; }
+.pet[data-gesto="sorri"] .pet-frente .pet-olhos { animation: gSorri 1.4s ease-in-out; }
+.pet[data-gesto="rebola"] .pet-frente .pet-tudo { animation: gRebola 1.2s ease-in-out; }
+.pet[data-gesto="gira"] .pet-frente .pet-tudo { animation: gGira 1s ease-in-out; }
+.pet[data-gesto="treme"] .pet-frente .pet-tudo { animation: gTreme 1s linear; }
+.pet[data-gesto="soluco"] .pet-frente .pet-tudo { animation: gSoluco .9s ease-out; }
+.pet[data-gesto="acena"] .pet-frente .pet-cabeca { animation: gAcena 1.1s ease-in-out; }
+.pet[data-gesto="nega"] .pet-frente .pet-cabeca { animation: gNega 1.1s ease-in-out; }
+.pet[data-gesto="estica"] .pet-frente .pet-tudo { animation: gEstica 1.3s ease-in-out; }
+.pet[data-gesto="agacha"] .pet-frente .pet-tudo { animation: gAgacha 1.3s ease-in-out; }
+.pet[data-gesto="amassa"] .pet-frente .pet-barriga { animation: gAmassa .4s ease-in-out 6; }
+.pet[data-gesto="amassa"] .pet-frente .pet-olhos { animation: gFechado 2.4s; }
+.pet[data-gesto="lambe"] .pet-frente .pet-cabeca { animation: gLambe 1.8s ease-in-out; }
+.pet[data-gesto="arqueia"] .pet-frente .pet-tudo { animation: gArqueia 1.6s ease-in-out; }
+.pet[data-gesto="arqueia"] .pet-frente .pet-rabo { animation: gRaboAlto 1.6s ease-in-out; }
+.pet[data-gesto="chicote"] .pet-frente .pet-rabo { animation: gChicote .35s ease-in-out 4; }
+.pet[data-gesto="orelhagira"] .pet-frente .pet-orelhas { animation: gOrelhaGira 1.2s ease-in-out; }
+.pet[data-gesto="piscalento"] .pet-frente .pet-olhos { animation: gPiscaLento 1.8s ease-in-out; }
+.pet[data-gesto="bunda"] .pet-frente .pet-tudo { animation: gBunda 1.6s ease-in-out; }
+.pet[data-gesto="rola"] .pet-frente .pet-tudo { animation: gRola 1.4s ease-in-out; }
+.pet[data-gesto="espia"] .pet-frente .pet-cabeca { animation: gEspia 1.4s ease-in-out; }
+.pet[data-gesto="mia"] .pet-frente .pet-cabeca { animation: gMia 1s ease-in-out; }
+.pet[data-gesto="chia"] .pet-frente .pet-tudo { animation: gChia 1s ease-in-out; }
+.pet[data-gesto="chia"] .pet-frente .pet-orelhas { animation: gOrelhaBaixa 1s ease-in-out; }
+.pet[data-gesto="persegue"] .pet-frente .pet-tudo { animation: gPersegue 2s ease-in-out; }
+.pet[data-gesto="abana"] .pet-frente .pet-rabo { animation: petRabo .12s ease-in-out 12; }
+.pet[data-gesto="abana"] .pet-frente .pet-tudo { animation: gRebola 1.5s ease-in-out; }
+.pet[data-gesto="uiva"] .pet-frente .pet-cabeca { animation: gUiva 2s ease-in-out; }
+.pet[data-gesto="uiva"] .pet-frente .pet-olhos { animation: gFechado 2s; }
+.pet[data-gesto="senta"] .pet-frente .pet-tudo { animation: gSenta 1.8s ease-in-out; }
+.pet[data-gesto="senta"] .pet-frente .pet-cabeca { animation: gInclina 1.8s ease-in-out; }
+.pet[data-gesto="morto"] .pet-frente .pet-tudo { animation: gMorto 2.6s ease-in-out; }
+.pet[data-gesto="morto"] .pet-frente .pet-olhos { animation: gFechado 2.6s; }
+.pet[data-gesto="sacodeagua"] .pet-frente .pet-tudo { animation: gSacode .55s ease-in-out 2; }
+.pet[data-gesto="sacodeagua"] .pet-frente .pet-orelhas { animation: gOrelhaGira .2s ease-in-out 5; }
+.pet[data-gesto="late"] .pet-frente .pet-cabeca { animation: gLate .45s ease-out 2; }
+.pet[data-gesto="rolabarriga"] .pet-frente .pet-tudo { animation: gRolaBarriga 2.4s ease-in-out; }
+.pet[data-gesto="pede"] .pet-frente .pet-cabeca { animation: gInclina 1.8s ease-in-out; }
+.pet[data-gesto="pede"] .pet-frente .pet-lingua { animation: gLingua .3s ease-in-out 6; }
+.pet[data-gesto="orelhaem"] .pet-frente .pet-orelhas { animation: gOrelhaEm 1.2s ease-in-out; }
+.pet[data-gesto="festa"] .pet-frente .pet-tudo { animation: gSaltinho .5s ease-in-out 3; }
+.pet[data-gesto="festa"] .pet-frente .pet-rabo { animation: petRabo .1s ease-in-out 15; }
+.pet[data-gesto="binky"] .pet-frente .pet-tudo { animation: gBinky 1.1s cubic-bezier(.3,.7,.4,1); }
+.pet[data-gesto="bate"] .pet-frente .pet-tudo { animation: gBate .7s ease-out; }
+.pet[data-gesto="lava"] .pet-frente .pet-cabeca { animation: gLava .5s ease-in-out 4; }
+.pet[data-gesto="lava"] .pet-frente .pet-orelhas { animation: gOrelhaBaixa 2s ease-in-out; }
+.pet[data-gesto="orelhacai"] .pet-frente .pet-orelhas { animation: gOrelhaCai 1.6s ease-in-out; }
+.pet[data-gesto="nariz"] .pet-frente .pet-cabeca { animation: gFareja .3s linear 4; }
+.pet[data-gesto="pao"] .pet-frente .pet-tudo { animation: gPao 2.6s ease-in-out; }
+.pet[data-gesto="pao"] .pet-frente .pet-olhos { animation: gFechado 2.6s; }
+.pet[data-gesto="empe"] .pet-frente .pet-tudo { animation: gEmPe 1.6s ease-in-out; }
+.pet[data-gesto="mastiga"] .pet-frente .pet-cabeca { animation: gMastiga .25s ease-in-out 6; }
+.pet[data-gesto="flop"] .pet-frente .pet-tudo { animation: gFlop 2.4s cubic-bezier(.5,0,.3,1); }
+.pet[data-gesto="flop"] .pet-frente .pet-olhos { animation: gFechado 2.4s; }
+.pet[data-gesto="funga"] .pet-frente .pet-cabeca { animation: gFareja .2s linear 4; }
+.pet[data-gesto="empina"] .pet-frente .pet-tudo { animation: gEmpina 1.4s ease-in-out; }
+.pet[data-gesto="crina"] .pet-frente .pet-cabeca { animation: gNega .4s ease-in-out 3; }
+.pet[data-gesto="relincha"] .pet-frente .pet-cabeca { animation: gRelincha 1.5s ease-in-out; }
+.pet[data-gesto="sacodecab"] .pet-frente .pet-cabeca { animation: gNega .3s ease-in-out 3; }
+.pet[data-gesto="bufa"] .pet-frente .pet-cabeca { animation: gBufa .9s ease-out; }
+.pet[data-gesto="orelhatras"] .pet-frente .pet-orelhas { animation: gOrelhaBaixa 1.2s ease-in-out; }
+.pet[data-gesto="trote"] .pet-frente .pet-tudo { animation: gSaltinho .35s ease-in-out 4; }
+.pet[data-gesto="canta"] .pet-frente .pet-cabeca { animation: gCanta 1.6s ease-in-out; }
+.pet[data-gesto="alisa"] .pet-frente .pet-cabeca { animation: gAlisa 1.8s ease-in-out; }
+.pet[data-gesto="alisa"] .pet-frente .pet-asa-d { animation: gAsaLevanta 1.8s ease-in-out; }
+.pet[data-gesto="estufa"] .pet-frente .pet-barriga { animation: gEstufa 1.6s ease-in-out; }
+.pet[data-gesto="balanca"] .pet-frente .pet-cabeca { animation: gNega .5s ease-in-out 2; }
+.pet[data-gesto="pulapula"] .pet-frente .pet-tudo { animation: gSaltinho .37s ease-in-out 3; }
+.pet[data-gesto="abreasas"] .pet-frente .pet-asa-e { animation: gAbreE 1.4s ease-in-out; }
+.pet[data-gesto="abreasas"] .pet-frente .pet-asa-d { animation: gAbreD 1.4s ease-in-out; }
+.pet[data-gesto="banho"] .pet-frente .pet-tudo { animation: gSacode .4s ease-in-out 4; }
+.pet[data-gesto="banho"] .pet-frente .pet-asa-e { animation: petBateE .1s ease-in-out 16 alternate; }
+.pet[data-gesto="banho"] .pet-frente .pet-asa-d { animation: petBateD .1s ease-in-out 16 alternate; }
+.pet[data-gesto="giracab"] .pet-frente .pet-cabeca { animation: gGiraCab 1.2s ease-in-out; }
+.pet[data-gesto="umaperna"] .pet-frente .pet-tudo { animation: gUmaPerna 2.2s ease-in-out; }
+.pet[data-gesto="umaperna"] .pet-frente .pet-olhos { animation: gFechado 2.2s; }
+.pet[data-gesto="bica"] .pet-frente .pet-cabeca { animation: gBica .5s ease-in 2; }
+.pet[data-gesto="dancinha"] .pet-frente .pet-tudo { animation: gDanca 1.8s ease-in-out; }
+.pet[data-gesto="cava"] .pet-lado .p2 { animation: gCava .18s ease-in-out infinite alternate; }
+.pet[data-gesto="cava"] .pet-lado .p4 { animation: gCava .18s ease-in-out infinite alternate-reverse; }
+.pet[data-gesto="cava"] .pet-lado .pl-tudo { animation: gNarizChao 2s ease-in-out; }
+.pet[data-gesto="coice"] .pet-lado .p1 { animation: gCoice 1s ease-out; }
+.pet[data-gesto="coice"] .pet-lado .p3 { animation: gCoice 1s ease-out; }
+.pet[data-gesto="coice"] .pet-lado .pl-tudo { animation: gCoiceCorpo 1s ease-out; }
+.pet[data-gesto="casco"] .pet-lado .p4 { animation: gCasco .35s ease-in-out 4; }
+.pet[data-gesto="pasta"] .pet-lado .pl-cabeca { animation: gPasta 2.6s ease-in-out; }
+.pet[data-gesto="cisca"] .pet-lado .pl-cabeca { animation: gCisca .45s ease-in 3; }
+@keyframes gEspirra { 0%, 100% { transform: none; } 40% { transform: rotate(-6deg) translateY(-3%) scale(1.04); } 55% { transform: rotate(4deg) translateY(4%) scale(.96, 1.04); } }
+@keyframes gSacode { 0%, 100% { transform: none; } 15%, 45%, 75% { transform: rotate(-9deg); } 30%, 60%, 90% { transform: rotate(9deg); } }
+@keyframes gInclina { 0%, 100% { transform: none; } 25%, 80% { transform: rotate(-18deg); } }
+@keyframes gCochila { 0%, 100% { transform: none; } 40%, 70% { transform: rotate(4deg) translateY(10%); } 75% { transform: translateY(-3%); } }
+@keyframes gFecha { 0%, 100% { transform: scaleY(1); } 35%, 72% { transform: scaleY(.1); } }
+@keyframes gFechado { 0%, 100% { transform: scaleY(1); } 10%, 90% { transform: scaleY(.12); } }
+@keyframes gSuspira { 0%, 100% { transform: none; } 40% { transform: scale(1.06, 1.08); } 70% { transform: scale(1.02, .94); } }
+@keyframes gAssusta { 0%, 100% { transform: none; } 25% { transform: translateY(-26%) scale(.94, 1.1); } 60% { transform: scale(1.1, .9); } }
+@keyframes gArregala { 20%, 70% { transform: scale(1.3); } }
+@keyframes gDanca { 0%, 100% { transform: none; } 12.5%, 62.5% { transform: rotate(-9deg) translateY(-4%); } 37.5%, 87.5% { transform: rotate(9deg) translateY(-4%); } 25%, 50%, 75% { transform: scale(1.04, .95); } }
+@keyframes gSaltinho { 0%, 100% { transform: none; } 20% { transform: scale(1.08, .9); } 50% { transform: translateY(-14%) scale(.96, 1.05); } }
+@keyframes gOlhaCima { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(-5%) rotate(-5deg); } }
+@keyframes gOlhosCima { 25%, 75% { translate: 0 -2.5px; } }
+@keyframes gOlhaBaixo { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(8%) rotate(4deg); } }
+@keyframes gFareja { 0%, 100% { transform: none; } 10%, 30%, 50%, 70%, 90% { transform: translateY(-2%) rotate(-2deg); } 20%, 40%, 60%, 80% { transform: translateY(1%); } }
+@keyframes gSorri { 0%, 100% { transform: scaleY(1); } 20%, 80% { transform: scaleY(.35) translateY(2px); } }
+@keyframes gRebola { 0%, 100% { transform: none; } 20%, 60% { transform: skewX(8deg); } 40%, 80% { transform: skewX(-8deg); } }
+@keyframes gGira { 0%, 100% { transform: scaleX(1); } 25% { transform: scaleX(.1) translateY(-8%); } 50% { transform: scaleX(-1) translateY(-10%); } 75% { transform: scaleX(.1) translateY(-8%); } }
+@keyframes gTreme { 0%, 100% { transform: none; } 10%, 30%, 50%, 70%, 90% { transform: translateX(-2.5%); } 20%, 40%, 60%, 80% { transform: translateX(2.5%); } }
+@keyframes gSoluco { 0%, 100% { transform: none; } 12% { transform: translateY(-9%) scale(.97, 1.04); } 24% { transform: none; } }
+@keyframes gAcena { 0%, 100% { transform: none; } 20%, 60% { transform: translateY(7%) rotate(3deg); } 40%, 80% { transform: translateY(-2%); } }
+@keyframes gNega { 0%, 100% { transform: none; } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+@keyframes gEstica { 0%, 100% { transform: none; } 45%, 60% { transform: scale(.92, 1.16); } }
+@keyframes gAgacha { 0%, 100% { transform: none; } 30%, 70% { transform: scale(1.1, .82); } }
+@keyframes gAmassa { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-2%) rotate(-2deg); } 75% { transform: translateY(-2%) rotate(2deg); } }
+@keyframes gLambe { 0%, 100% { transform: none; } 20%, 80% { transform: rotate(22deg) translate(8%, 10%); } 35%, 65% { transform: rotate(18deg) translate(6%, 7%); } 50% { transform: rotate(24deg) translate(9%, 11%); } }
+@keyframes gArqueia { 0%, 100% { transform: none; } 35%, 70% { transform: scale(.9, 1.12) translateY(-3%); } }
+@keyframes gRaboAlto { 0%, 100% { transform: none; } 35%, 70% { transform: rotate(-35deg); } }
+@keyframes gChicote { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-26deg); } }
+@keyframes gOrelhaGira { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(14deg) scaleX(.9); } }
+@keyframes gOrelhaBaixa { 0%, 100% { transform: none; } 25%, 75% { transform: scaleY(.7) translateY(18%); } }
+@keyframes gOrelhaEm { 0%, 100% { transform: none; } 25%, 75% { transform: scaleY(1.15) translateY(-8%); } }
+@keyframes gOrelhaCai { 0%, 100% { transform: none; } 25%, 75% { transform: rotate(-30deg) translateX(-10%); } }
+@keyframes gPiscaLento { 0%, 100% { transform: scaleY(1); } 30%, 55% { transform: scaleY(.12); } }
+@keyframes gBunda { 0%, 70% { transform: scale(1.06, .88) translateY(3%); } 10%, 30%, 50% { transform: scale(1.06, .88) translateY(3%) rotate(-3deg); } 20%, 40%, 60% { transform: scale(1.06, .88) translateY(3%) rotate(3deg); } 85% { transform: translateY(-24%) scale(.92, 1.1); } 100% { transform: none; } }
+@keyframes gRola { 0% { transform: none; } 50% { transform: rotate(180deg) translateY(10%); } 100% { transform: rotate(360deg); } }
+@keyframes gEspia { 0%, 100% { transform: none; } 25%, 75% { transform: translateX(14%) rotate(12deg); } }
+@keyframes gMia { 0%, 100% { transform: none; } 20%, 60% { transform: translateY(-4%) rotate(-6deg) scale(1.04); } }
+@keyframes gChia { 0%, 100% { transform: none; } 15%, 75% { transform: scale(1.12, .92) skewX(-6deg); } }
+@keyframes gPersegue { 0% { transform: none; } 25% { transform: scaleX(-1) rotate(10deg); } 50% { transform: scaleX(1) rotate(-10deg); } 75% { transform: scaleX(-1) rotate(10deg); } 100% { transform: none; } }
+@keyframes gUiva { 0%, 100% { transform: none; } 20%, 85% { transform: rotate(-18deg) translateY(-6%); } }
+@keyframes gSenta { 0%, 100% { transform: none; } 25%, 80% { transform: scale(1.04, .88) translateY(2%); } }
+@keyframes gMorto { 0%, 100% { transform: none; } 25%, 80% { transform: rotate(90deg) translate(18%, -8%); } }
+@keyframes gLate { 0%, 100% { transform: none; } 30% { transform: translateY(-5%) rotate(-6deg) scale(1.05); } }
+@keyframes gRolaBarriga { 0%, 100% { transform: none; } 30%, 75% { transform: rotate(180deg) translateY(-12%); } 45%, 60% { transform: rotate(170deg) translateY(-12%); } }
+@keyframes gLingua { 0%, 100% { transform: none; } 50% { transform: translateY(10%) scaleY(1.3); } }
+@keyframes gBinky { 0%, 100% { transform: none; } 15% { transform: scale(1.1, .85); } 45% { transform: translateY(-40%) rotate(-25deg) skewX(10deg); } 70% { transform: translateY(-10%) rotate(10deg); } 85% { transform: scale(1.08, .9); } }
+@keyframes gBate { 0%, 100% { transform: none; } 30% { transform: scale(1.06, .9) translateY(2%); } 40% { transform: scale(.98, 1.03); } }
+@keyframes gLava { 0%, 100% { transform: none; } 50% { transform: translateY(6%) rotate(-6deg); } }
+@keyframes gPao { 0%, 100% { transform: none; } 15%, 85% { transform: scale(1.1, .84) translateY(4%); } }
+@keyframes gEmPe { 0%, 100% { transform: none; } 30%, 70% { transform: scale(.9, 1.2) translateY(-6%); } }
+@keyframes gMastiga { 0%, 100% { transform: none; } 50% { transform: translateY(2.5%) scaleY(.97); } }
+@keyframes gFlop { 0%, 8% { transform: none; } 30%, 80% { transform: rotate(-88deg) translate(-16%, 6%); } 100% { transform: none; } }
+@keyframes gEmpina { 0%, 100% { transform: none; } 30%, 60% { transform: rotate(-24deg) translateY(-8%); } 45% { transform: rotate(-20deg) translateY(-10%); } }
+@keyframes gRelincha { 0%, 100% { transform: none; } 20% { transform: rotate(-16deg) translateY(-8%); } 40% { transform: rotate(-10deg); } 60% { transform: rotate(-14deg) translateY(-5%); } }
+@keyframes gBufa { 0%, 100% { transform: none; } 20% { transform: translateY(4%) scale(1.03); } 40% { transform: translateY(-3%) rotate(-5deg); } }
+@keyframes gCanta { 0%, 100% { transform: none; } 20% { transform: rotate(-14deg) translateY(-6%); } 40% { transform: rotate(10deg) translateY(-6%); } 60% { transform: rotate(-12deg) translateY(-7%); } 80% { transform: rotate(6deg) translateY(-4%); } }
+@keyframes gAlisa { 0%, 100% { transform: none; } 25%, 75% { transform: rotate(28deg) translate(12%, 12%); } 50% { transform: rotate(32deg) translate(14%, 15%); } }
+@keyframes gAsaLevanta { 0%, 100% { transform: none; } 25%, 75% { transform: rotate(30deg); } }
+@keyframes gEstufa { 0%, 100% { transform: none; } 25%, 75% { transform: scale(1.18, 1.12); } }
+@keyframes gAbreE { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(-55deg); } }
+@keyframes gAbreD { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(55deg); } }
+@keyframes gGiraCab { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(35deg) scaleX(.85); } }
+@keyframes gUmaPerna { 0%, 100% { transform: none; } 15%, 85% { transform: rotate(-4deg) translateY(-3%) scale(1.04, .98); } }
+@keyframes gBica { 0%, 100% { transform: none; } 50% { transform: rotate(18deg) translateY(16%); } }
+@keyframes gCava { from { transform: rotate(-20deg); } to { transform: rotate(-70deg); } }
+@keyframes gNarizChao { 0%, 100% { transform: none; } 10%, 90% { transform: rotate(14deg); } }
+@keyframes gCoice { 0%, 100% { transform: none; } 30%, 50% { transform: rotate(70deg); } }
+@keyframes gCoiceCorpo { 0%, 100% { transform: none; } 30%, 50% { transform: rotate(10deg); } }
+@keyframes gCasco { 0%, 100% { transform: none; } 50% { transform: rotate(-40deg); } }
+@keyframes gPasta { 0%, 100% { transform: none; } 15%, 85% { transform: rotate(48deg); } 30%, 50%, 70% { transform: rotate(44deg); } 40%, 60% { transform: rotate(50deg); } }
+@keyframes gCisca { 0%, 100% { transform: none; } 50% { transform: rotate(40deg) translateY(10%); } }
+
+@media (prefers-reduced-motion: reduce) { .pet[data-gesto] * { animation: none !important; } }
+
+/* engordar: barriga cresce aos poucos */
+.pet .pet-barriga { scale: calc(1 + var(--gordo, 0) * .5) calc(1 + var(--gordo, 0) * .2); transition: scale 1.5s ease; }
+.pet .pl-corpo { transform-box: fill-box; transform-origin: 50% 40%; scale: calc(1 + var(--gordo, 0) * .12) calc(1 + var(--gordo, 0) * .45); transition: scale 1.5s ease; }
+
+/* movimento: inclina ao acelerar, orelhas balançam ao andar */
+.pet-lado .pl-tudo { rotate: var(--incl, 0deg); }
+.pl-orelha { transform-box: fill-box; transform-origin: 50% 100%; }
+[data-modo="andando"] .pl-orelha { animation: plOrelha .58s ease-in-out infinite; animation-delay: -.12s; }
+[data-modo="correndo"] .pl-orelha { animation: plOrelha .32s ease-in-out infinite; animation-delay: -.06s; }
+@keyframes plOrelha { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+[data-modo="correndo"] .pl-cabeca { animation: plCab .32s ease-in-out infinite reverse; }
+
+/* camada da frente (caixa, túnel) e objetos interativos */
+.pet-chao-frente { z-index: 41; }
+.pet-chao-frente::before, .pet-chao-frente::after { display: none; }
+.pet-chao-frente .pet-item { pointer-events: none !important; outline: none !important; }
+.pet-chao:not(.editando):not(.pet-chao-frente) .pet-item { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pet-item svg g { transform-box: fill-box; }
+.pet-fio { position: absolute; left: 0; bottom: 0; width: 100vw; height: 10px; overflow: visible; pointer-events: none; }
+.pet-fio path { fill: none; stroke: #d77fb0; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.item-novelo > svg { scale: var(--enc, 1); transform-origin: 50% 100%; transition: scale .2s; }
+.item-praia > svg { transform: rotate(var(--giro, 0deg)); }
+.pet-item.mexe { animation: itMexe .5s ease-in-out; }
+@keyframes itMexe { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.item-sininho .sino { transform-origin: 70% 0%; }
+.item-sininho.toca .sino { animation: itSino .3s ease-in-out 3; }
+@keyframes itSino { 25% { transform: rotate(-25deg); } 75% { transform: rotate(25deg); } }
+.item-catavento .rotor { transform-origin: 50% 50%; animation: itRotor 6s linear infinite; }
+.item-catavento.gira .rotor { animation-duration: .35s; }
+@keyframes itRotor { to { transform: rotate(360deg); } }
+.item-aquario .peixe { animation: itPeixe 5s ease-in-out infinite; }
+.item-aquario .p-b { animation-duration: 6.5s; animation-direction: reverse; }
+.item-aquario.assusta .peixe { animation-duration: .5s; }
+.item-aquario .bolhas-aq { animation: itBolhas 2.4s ease-in infinite; }
+@keyframes itPeixe { 0%, 100% { transform: translateX(-14px); } 45% { transform: translateX(8px); } 50% { transform: translateX(8px) scaleX(-1); } 95% { transform: translateX(-14px) scaleX(-1); } }
+@keyframes itBolhas { from { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-14px); opacity: 0; } }
+.item-trampolim .mola { transform-origin: 50% 100%; }
+.item-trampolim.boing .mola { animation: itBoing .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes itBoing { 30% { transform: scaleY(.55) translateY(6px); } }
+.item-rede .pano { transform-origin: 50% 0; animation: itRede 4s ease-in-out infinite; }
+.item-rede.balanca .pano, .item-rede.ocupada .pano { animation-duration: 2.2s; }
+@keyframes itRede { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+.pet.na-rede .pet-frente { animation: petRede 2.2s ease-in-out infinite; transform-origin: 50% -40%; }
+@keyframes petRede { 0%, 100% { transform: rotate(-2.5deg) translateX(-2px); } 50% { transform: rotate(2.5deg) translateX(2px); } }
+.item-planta.balanca > svg, .item-agua.ondula > svg { animation: itMexe .5s ease-in-out 3; transform-origin: 50% 100%; }
+.item-caixa.mexe, .item-tunel.mexe { animation: itMexe .3s ease-in-out 2; }
+.pet[data-modo="caixa"] .pet-frente { animation: petEspia 3.2s ease-in-out infinite; }
+@keyframes petEspia { 0%, 100% { transform: translateY(8%); } 40%, 60% { transform: translateY(-22%); } }
+.pet[data-modo="caixa"] .pet-sombra, .pet[data-modo="caixa"] .pet-zzz { display: none; }
+.pet[data-modo="observando"] .pet-frente .pet-cabeca { animation: gInclina 2.5s ease-in-out infinite; }
+/* cantinho: lista para tirar objetos */
+.cant-tem { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.cant-tem-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+.cant-tem-h b { font-weight: 500; }
+.cant-lista { display: flex; flex-wrap: wrap; gap: 6px; }
+.cant-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 8px; font-size: 13px; }
+.cant-chip .cc-i { width: 26px; height: 22px; display: grid; place-items: center; }
+.cant-chip .cc-i svg { width: 100%; height: 100%; }
+.cant-chip button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--soft); color: var(--muted); display: grid; place-items: center; padding: 0; }
+.cant-chip button svg { width: 14px; height: 14px; }
+.cant-chip button:hover { background: var(--neg); color: #fff; }
+.cant-peso { margin: -4px 22px 10px; font-size: 13px; }
+.ico-dupla { position: relative; display: block; width: 100%; height: 100%; }
+.ico-dupla > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pet[data-modo="caixa"] { clip-path: inset(-100% -100% 42% -100%); }
+.pet.no-tunel .pl-tudo, .pet.no-tunel .pet-tudo { scale: 1.05 .6; transform-origin: 50% 100%; transition: scale .15s; }

@@ -154,6 +154,7 @@ function renderPet(esconder) {
   const b = $('#pet'); if (!b) return;
   const p = petCfg();
   mundo = mundo || createPetWorld({ el: b, chao: $('#petChao'), salvar: savePet, aviso: (m) => toast(m) });
+  if (location.hostname === 'localhost') window.__mundo = mundo;
   const vis = !esconder && p.ligado;
   mundo.atualizar(p, vis);
   if (vis && !renderPet.oi) { renderPet.oi = true; const n = (data.settings.nome || conta?.nome || '').trim().split(/\s+/)[0];
@@ -172,6 +173,7 @@ function carinho(el, tipo, som) {
 async function savePet(patch) { await store.saveSettings({ ...data.settings, pet: { ...petCfg(), ...patch } }); }
 
 // ---------- Cantinho do bichinho ----------
+const icoItem = (d) => (d.frenteSvg ? `<span class="ico-dupla">${d.svg}${d.frenteSvg}</span>` : d.svg);
 let cantTab = 'comida';
 function abrirCant(tab) { if (tab) cantTab = tab; drawCant(); const d = $('#dlgCant'); if (!d.open) d.showModal(); }
 function drawCant() {
@@ -189,8 +191,9 @@ function drawCant() {
   } else if (cantTab === 'movel' || cantTab === 'brinquedo') {
     const itens = p.itens || [], lista = Object.entries(PET_ITENS).filter(([, d]) => d.grupo === cantTab);
     const n = (k) => itens.filter((i) => i.k === k).length;
-    corpo = `<div class="ccs">${lista.map(([k, d]) => card(`data-item="${k}"`, d.svg, d.nome, n(k) ? `${n(k)} no cantinho` : 'colocar')).join('')}</div>
-      <div class="cant-arr"><span class="note">${itens.length} de 10 itens no cantinho.</span>${itens.length ? '<button class="btn" id="cantArrumar">Arrumar o cantinho</button>' : ''}</div>`;
+    corpo = `<div class="ccs">${lista.map(([k, d]) => card(`data-item="${k}"`, icoItem(d), d.nome, n(k) ? `${n(k)} no cantinho` : 'colocar')).join('')}</div>
+      <div class="cant-arr"><span class="note">${itens.length} de 14 itens no cantinho.</span>${itens.length ? '<button class="btn" id="cantArrumar">Arrumar o cantinho</button>' : ''}</div>
+      ${itens.length ? `<div class="cant-tem"><div class="cant-tem-h"><b>No cantinho agora</b><button class="add" id="cantTudo">Tirar tudo</button></div><div class="cant-lista">${itens.filter((i) => PET_ITENS[i.k]).map((i) => `<span class="cant-chip"><span class="cc-i">${icoItem(PET_ITENS[i.k])}</span>${esc(PET_ITENS[i.k].nome)}<button data-tirar="${i.id}" aria-label="Tirar ${esc(PET_ITENS[i.k].nome)}">${I.x}</button></span>`).join('')}</div></div>` : ''}`;
   } else {
     const sw = (id, on, t, sub) => `<button class="swt" id="${id}" role="switch" aria-checked="${!!on}"><span class="swt-t"><b>${t}</b><small>${sub}</small></span><span class="swt-k" aria-hidden="true"></span></button>`;
     corpo = sw('cantSeguir', p.seguir, 'Seguir você', 'No computador segue o cursor; no celular vai até onde você tocar.') +
@@ -201,6 +204,7 @@ function drawCant() {
   $('#dlgCant').innerHTML = `
     <div class="dlg-h"><h2 id="cantTit">Cantinho ${p.nome ? 'de ' + esc(p.nome) : 'do bichinho'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="barriga"><span>Barriguinha</span><div class="bb"><i style="width:${bar}%" class="${bar < 30 ? 'fome' : ''}"></i></div><small>${bar < 30 ? `${esc(nm)} está com fome!` : bar < 70 ? 'dá para um lanchinho' : 'cheia'}</small></div>
+    ${(() => { const g = mundo?.gordura() ?? 0; return g > 0.05 ? `<p class="note cant-peso">${g > 0.7 ? 'Bem gordinho! Fica mais lento e volta ao normal aos poucos sem comer.' : g > 0.35 ? 'Ficou fofinho de tanto comer.' : 'Um pouquinho mais redondo depois do lanche.'}</p>` : ''; })()}
     <div class="dlg-tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" data-ct="${k}" aria-selected="${cantTab === k}">${l}</button>`).join('')}</div>
     <div class="dlg-b">${corpo}</div>`;
 }
@@ -214,10 +218,13 @@ function bindCant() {
     if (j) { d.close(); if (j.dataset.jogo === 'carinho') return $('#pet').click(); return mundo.brincar(j.dataset.jogo); }
     const it = e.target.closest('[data-item]');
     if (it) {
-      const itens = petCfg().itens || []; if (itens.length >= 10) return toast('O cantinho já tem 10 itens. Tire algum em "Arrumar".');
-      const usados = itens.map((i) => i.x), x = [0.08, 0.3, 0.52, 0.74, 0.92, 0.19, 0.41, 0.63, 0.85, 0.5].find((v) => usados.every((u) => Math.abs(u - v) > 0.08)) ?? Math.random();
+      const itens = petCfg().itens || []; if (itens.length >= 14) return toast('O cantinho já tem 14 itens. Tire algum na lista abaixo.');
+      const usados = itens.map((i) => i.x), x = [0.08, 0.3, 0.52, 0.74, 0.92, 0.19, 0.41, 0.63, 0.85, 0.5, 0.02, 0.97, 0.25, 0.7].find((v) => usados.every((u) => Math.abs(u - v) > 0.08)) ?? Math.random();
       await savePet({ itens: [...itens, { id: newId(), k: it.dataset.item, x }] }); toast(`${PET_ITENS[it.dataset.item].nome} no cantinho!`); return;
     }
+    const tr = e.target.closest('[data-tirar]');
+    if (tr) { const it = (petCfg().itens || []).find((i) => i.id === tr.dataset.tirar); await savePet({ itens: (petCfg().itens || []).filter((i) => i.id !== tr.dataset.tirar) }); if (it) toast(`${PET_ITENS[it.k]?.nome || 'Item'} saiu do cantinho.`); return; }
+    if (e.target.closest('#cantTudo')) { const antes = petCfg().itens || []; await savePet({ itens: [] }); toast('Cantinho vazio.', 'Desfazer', () => savePet({ itens: antes })); return; }
     if (e.target.closest('#cantArrumar')) { d.close(); mundo.arrumar(true); $('#petEdit').hidden = false; return; }
     if (e.target.closest('#cantSeguir')) return savePet({ seguir: !petCfg().seguir });
     if (e.target.closest('#cantAndar')) return savePet({ andar: !petCfg().andar });
