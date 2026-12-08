@@ -48,9 +48,9 @@ export function petSVG(tipo, cor) {
       ${gatoPreto ? `<ellipse cx="${60 - dx}" cy="${y}" rx="1.4" ry="4.6" fill="#120f0e"/><ellipse cx="${60 + dx}" cy="${y}" rx="1.4" ry="4.6" fill="#120f0e"/>` : ''}
       <circle cx="${61.5 - dx}" cy="${y - 2}" r="1.7" fill="${brilho}"/><circle cx="${61.5 + dx}" cy="${y - 2}" r="1.7" fill="${brilho}"/></g>
     <ellipse cx="${60 - dx - 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/><ellipse cx="${60 + dx + 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/>`;
-  const corpo = `<ellipse class="pet-corpo" cx="60" cy="96" rx="27" ry="19" fill="${c}" stroke="${linha}" stroke-width="2"/>
+  const corpo = `<g class="pet-barriga"><ellipse class="pet-corpo" cx="60" cy="96" rx="27" ry="19" fill="${c}" stroke="${linha}" stroke-width="2"/>
     <ellipse cx="60" cy="100" rx="15" ry="11" fill="${claro}"/>
-    <ellipse cx="47" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/><ellipse cx="73" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/>`;
+    <ellipse cx="47" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/><ellipse cx="73" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/></g>`;
   let atras = '', orelhas = '', cabeca = '', rosto = '';
   const st = `stroke="${linha}" stroke-width="2" stroke-linejoin="round"`;
   if (tipo === 'cachorro') {
@@ -75,8 +75,8 @@ export function petSVG(tipo, cor) {
       <path class="pet-rabo" d="M60 96 l-12 22 l12 -6 l12 6z" fill="${fundo}" ${st}/>
       <g class="pet-asa pet-asa-e"><path d="M34 66 q-26 4 -24 26 q14 0 26 -12z" fill="${fundo}" ${st}/></g>
       <g class="pet-asa pet-asa-d"><path d="M86 66 q26 4 24 26 q-14 0 -26 -12z" fill="${fundo}" ${st}/></g>
-      <ellipse class="pet-corpo" cx="60" cy="70" rx="30" ry="32" fill="${c}" ${st}/>
-      <ellipse cx="60" cy="82" rx="18" ry="17" fill="${claro}"/>
+      <g class="pet-barriga"><ellipse class="pet-corpo" cx="60" cy="70" rx="30" ry="32" fill="${c}" ${st}/>
+      <ellipse cx="60" cy="82" rx="18" ry="17" fill="${claro}"/></g>
       <path d="M52 40 q2 -14 8 -10 q4 -10 8 2" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>
       <path d="M53 40 q2 -10 7 -7 q4 -7 7 2z" fill="${c}"/>
       <g class="pet-cabeca">${olhos(60, 12).replace(/cy="(\d+(?:\.\d+)?)" rx="5" ry="3"/g, 'cy="$1" rx="4" ry="2.5"')}
@@ -121,22 +121,80 @@ function petVoz(ctx, { t0, dur, freqs, tipo = 'sawtooth', filtro = 1200, q = 4, 
   g.gain.setValueAtTime(vol, t0 + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(f).connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.05);
 }
-export function petSom(tipo) {
+// Voz com formantes: fonte (dente de serra) passando por filtros que imitam a boca do bicho.
+// pitch e cada formante são listas de pontos ao longo da duração.
+function petFormante(ctx, { t0, dur, pitch, forms, vol = 0.14, vib = 0, vibHz = 6, tipo = 'sawtooth', am = 0, amHz = 24, ataque = 0.03 }) {
+  const o = ctx.createOscillator(), mix = ctx.createGain(), g = ctx.createGain();
+  o.type = tipo; mix.gain.value = 1;
+  const rampa = (param, pts) => { param.setValueAtTime(pts[0], t0); pts.slice(1).forEach((v, i) => param.linearRampToValueAtTime(v, t0 + (dur * (i + 1)) / (pts.length - 1))); };
+  rampa(o.frequency, pitch);
+  for (const [fs, q, ganho] of forms) {
+    const f = ctx.createBiquadFilter(), fg = ctx.createGain(); f.type = 'bandpass'; f.Q.value = q; rampa(f.frequency, fs); fg.gain.value = ganho;
+    o.connect(f).connect(fg).connect(mix);
+  }
+  if (vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = vibHz; lg.gain.value = vib; l.connect(lg).connect(o.frequency); l.start(t0); l.stop(t0 + dur + 0.05); }
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(ataque, dur / 3));
+  g.gain.setValueAtTime(vol, t0 + dur * 0.62); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  if (am) { const l = ctx.createOscillator(), lg = ctx.createGain(), base = ctx.createGain(); l.frequency.value = amHz; lg.gain.value = am; base.gain.value = 1 - am; l.connect(lg).connect(base.gain); mix.connect(base).connect(g); l.start(t0); l.stop(t0 + dur + 0.05); }
+  else mix.connect(g);
+  g.connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+// Sopro / ruído filtrado (fungada, bufada, latido áspero, água).
+function petSopro(ctx, { t0, dur, filtro = 1200, filtro2, q = 1, vol = 0.1, tipo = 'bandpass', ataque = 0.01 }) {
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = petRuido(ctx); s.loop = true; f.type = tipo; f.Q.value = q; f.frequency.setValueAtTime(filtro, t0);
+  if (filtro2) f.frequency.exponentialRampToValueAtTime(filtro2, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + ataque); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(f).connect(g).connect(ctx.destination); s.start(t0); s.stop(t0 + dur + 0.05);
+}
+const PET_rnd = (a, b) => a + Math.random() * (b - a);
+// Cada bicho tem vários jeitos de "falar"; sem variante, sorteia um dos principais.
+export const PET_VOZES = {
+  gato: ['miau', 'miau', 'mew', 'mrrp', 'miaulongo'],
+  cachorro: ['au', 'au', 'auau', 'yip', 'choro'],
+  coelho: ['funga', 'guincho', 'funga', 'bate'],
+  cavalo: ['relincho', 'bufa', 'relincho', 'ronco'],
+  passaro: ['piu', 'trinado', 'canto', 'piu'],
+};
+export function petSom(tipo, variante) {
   const ctx = petAudio(); if (!ctx) return;
-  const t = ctx.currentTime + 0.01;
-  if (tipo === 'cachorro') { // "au-au"
-    for (const d of [0, 0.22]) {
-      petVoz(ctx, { t0: t + d, dur: 0.14, freqs: [420, 520, 260], tipo: 'square', filtro: 900, q: 2, vol: 0.14 });
-      petVoz(ctx, { t0: t + d, dur: 0.12, freqs: [210, 260, 140], tipo: 'sawtooth', filtro: 600, q: 1.5, vol: 0.12 });
+  const t = ctx.currentTime + 0.01, k = PET_rnd(0.9, 1.12);
+  const v = variante || (PET_VOZES[tipo] || PET_VOZES.gato)[Math.floor(Math.random() * (PET_VOZES[tipo] || PET_VOZES.gato).length)];
+  if (tipo === 'cachorro') {
+    const latido = (t0, alto = 1) => {
+      petFormante(ctx, { t0, dur: 0.16, pitch: [300 * k * alto, 470 * k * alto, 230 * k * alto], forms: [[[500, 900, 600], 3, 1], [[1200, 1700, 1100], 5, 0.6]], vol: 0.2, ataque: 0.008 });
+      petSopro(ctx, { t0, dur: 0.12, filtro: 1100 * alto, q: 1.4, vol: 0.09 });
+    };
+    if (v === 'au') latido(t);
+    else if (v === 'auau') { latido(t); latido(t + 0.24, 1.05); }
+    else if (v === 'yip') { petFormante(ctx, { t0: t, dur: 0.1, pitch: [700 * k, 1100 * k, 800 * k], forms: [[[900, 1500], 4, 1], [[2200, 2600], 6, 0.5]], vol: 0.15, ataque: 0.005 }); petFormante(ctx, { t0: t + 0.16, dur: 0.1, pitch: [750 * k, 1150 * k, 820 * k], forms: [[[900, 1500], 4, 1]], vol: 0.13, ataque: 0.005 }); }
+    else if (v === 'uivo') petFormante(ctx, { t0: t, dur: 1.8, pitch: [380 * k, 620 * k, 600 * k, 540 * k, 420 * k], forms: [[[450, 700, 650, 520, 420], 4, 1], [[900, 1100, 1000, 850, 800], 6, 0.5]], vol: 0.14, vib: 10, vibHz: 5, ataque: 0.25 });
+    else petFormante(ctx, { t0: t, dur: 0.7, pitch: [900 * k, 1250 * k, 1050 * k], forms: [[[1100, 1500, 1200], 6, 1]], tipo: 'triangle', vol: 0.1, vib: 25, vibHz: 7, ataque: 0.1 }); // choro
+  } else if (tipo === 'passaro') {
+    const piu = (t0, f0, d = 0.09) => petFormante(ctx, { t0, dur: d, pitch: [f0, f0 * 1.45, f0 * 1.1], forms: [[[f0 * 1.2, f0 * 1.4], 1.2, 1]], tipo: 'sine', vol: 0.12, ataque: 0.008 });
+    if (v === 'piu') [0, 0.15].forEach((d, i) => piu(t + d, 2700 * k + i * 300));
+    else if (v === 'trinado') for (let i = 0; i < 9; i++) piu(t + i * 0.055, 3200 * k + Math.sin(i) * 200, 0.045);
+    else { const notas = [2600, 3200, 2900, 3600, 3100, 3900]; notas.forEach((f, i) => piu(t + i * 0.13 + (i > 2 ? 0.08 : 0), f * k, 0.1 + (i === notas.length - 1 ? 0.12 : 0))); }
+  } else if (tipo === 'coelho') {
+    if (v === 'funga') for (let i = 0; i < 4; i++) petSopro(ctx, { t0: t + i * 0.09, dur: 0.06, filtro: 3800, q: 0.8, vol: 0.08, tipo: 'highpass' });
+    else if (v === 'bate') { // pata no chão
+      petFormante(ctx, { t0: t, dur: 0.16, pitch: [90, 55], forms: [[[120, 80], 1, 1]], tipo: 'sine', vol: 0.4, ataque: 0.004 });
+      petSopro(ctx, { t0: t, dur: 0.08, filtro: 400, tipo: 'lowpass', vol: 0.12 });
+    } else [0, 0.12].forEach((d, i) => petFormante(ctx, { t0: t + d, dur: 0.08, pitch: [1500 * k + i * 140, 2200 * k + i * 160], forms: [[[1900, 2400], 2, 1]], tipo: 'triangle', vol: 0.1, ataque: 0.01 }));
+  } else if (tipo === 'cavalo') {
+    if (v === 'bufa') { petSopro(ctx, { t0: t, dur: 0.6, filtro: 900, filtro2: 300, q: 0.7, vol: 0.18, tipo: 'lowpass', ataque: 0.05 }); petFormante(ctx, { t0: t, dur: 0.4, pitch: [70, 50], forms: [[[200, 150], 1, 1]], vol: 0.08, am: 0.9, amHz: 35 }); }
+    else if (v === 'ronco') petFormante(ctx, { t0: t, dur: 0.7, pitch: [110 * k, 140 * k, 95 * k], forms: [[[350, 420, 300], 2, 1], [[900, 1000, 800], 4, 0.3]], vol: 0.13, am: 0.8, amHz: 18, ataque: 0.06 });
+    else { // relincho: sobe tremendo e desce em degraus
+      petFormante(ctx, { t0: t, dur: 1.25, pitch: [800 * k, 1350 * k, 1250 * k, 1050 * k, 800 * k, 520 * k], forms: [[[900, 1300, 1200, 1000, 750, 600], 4, 1], [[1900, 2400, 2200, 1900, 1500, 1200], 6, 0.5]], vol: 0.13, vib: 110, vibHz: 13, ataque: 0.05 });
+      petSopro(ctx, { t0: t + 1.15, dur: 0.35, filtro: 700, filtro2: 250, tipo: 'lowpass', vol: 0.12 });
     }
-  } else if (tipo === 'passaro') { // piu-piu
-    [0, 0.16, 0.3].forEach((d, i) => petVoz(ctx, { t0: t + d, dur: 0.1 + (i === 2 ? 0.06 : 0), freqs: [2600 + i * 200, 3600, 2900], tipo: 'sine', filtro: 3200, q: 0.8, vol: 0.11, vib: i === 2 ? 180 : 0, vibHz: 30 }));
-  } else if (tipo === 'coelho') { // guinchinhos e fungadas
-    [0, 0.11, 0.22].forEach((d, i) => petVoz(ctx, { t0: t + d, dur: 0.07, freqs: [1500 + i * 120, 2100 + i * 150], tipo: 'sine', filtro: 1900, q: 1, vol: 0.12 }));
-  } else if (tipo === 'cavalo') { // relincho
-    petVoz(ctx, { t0: t, dur: 1.0, freqs: [700, 1300, 1100, 600, 420], tipo: 'sawtooth', filtro: 1400, q: 3, vol: 0.13, vib: 90, vibHz: 11 });
-  } else { // "miau"
-    petVoz(ctx, { t0: t, dur: 0.6, freqs: [520, 820, 700, 430], tipo: 'sawtooth', filtro: 1100, q: 5, vol: 0.16, vib: 12, vibHz: 6 });
+  } else { // gato
+    if (v === 'mew') petFormante(ctx, { t0: t, dur: 0.28, pitch: [700 * k, 950 * k, 820 * k], forms: [[[700, 1100, 900], 5, 1], [[2000, 2400, 1800], 7, 0.5]], vol: 0.14 });
+    else if (v === 'mrrp') petFormante(ctx, { t0: t, dur: 0.32, pitch: [380 * k, 560 * k, 600 * k], forms: [[[400, 700, 800], 4, 1], [[1200, 1800, 2000], 6, 0.4]], vol: 0.15, am: 0.85, amHz: 28, ataque: 0.02 });
+    else if (v === 'miaulongo') petFormante(ctx, { t0: t, dur: 1.1, pitch: [480 * k, 760 * k, 800 * k, 650 * k, 420 * k], forms: [[[350, 800, 950, 700, 400], 5, 1], [[2300, 1900, 1500, 1100, 800], 7, 0.55]], vol: 0.15, vib: 14, vibHz: 5.5 });
+    else if (v === 'chiado') petSopro(ctx, { t0: t, dur: 0.5, filtro: 3000, q: 0.6, vol: 0.12, tipo: 'highpass', ataque: 0.02 });
+    // "mi-a-u": formantes vão de i para a para u
+    else petFormante(ctx, { t0: t, dur: 0.62, pitch: [520 * k, 820 * k, 760 * k, 470 * k], forms: [[[350, 850, 750, 420], 5, 1], [[2300, 1500, 1200, 850], 7, 0.55]], vol: 0.16, vib: 10, vibHz: 6 });
   }
 }
 
@@ -222,6 +280,24 @@ export function petLado(tipo, cor) {
 // ---------- Móveis, brinquedos e comidas ----------
 const PET_L = '#4a3426';
 const pS = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`;
+// Gerador pseudoaleatório com semente (mesmo novelo sempre igual para o mesmo item).
+function PET_semente(txt) {
+  let h = 2166136261; for (const ch of String(txt)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+}
+// Novelo de lã procedural: voltas de fio em ângulos sorteados, recortadas no círculo.
+export function petNovelo(semente = 'novelo', cor = '#d77fb0') {
+  const r = PET_semente(semente), id = 'nv' + Math.floor(r() * 1e9).toString(36);
+  const claro = petMix(cor, '#ffffff', 0.4), escuro = petMix(cor, '#000000', 0.22);
+  let fios = '';
+  for (let i = 0; i < 13; i++) {
+    const ang = Math.round(r() * 180), dy = ((r() - 0.5) * 16).toFixed(1), ry = (2.5 + r() * 9).toFixed(1);
+    fios += `<ellipse cx="15" cy="${(15 + +dy).toFixed(1)}" rx="13" ry="${ry}" transform="rotate(${ang} 15 15)" fill="none" stroke="${i % 3 ? claro : escuro}" stroke-width="${(1 + r() * 0.8).toFixed(2)}" opacity=".9"/>`;
+  }
+  const ponta = `M22 24 q${(6 + r() * 4).toFixed(1)} 4 ${(10 + r() * 2).toFixed(1)} 2`;
+  return pS(34, 30, `<defs><clipPath id="${id}"><circle cx="15" cy="15" r="12"/></clipPath></defs><circle cx="15" cy="15" r="12" fill="${cor}"/><g clip-path="url(#${id})">${fios}</g>` +
+    `<circle cx="15" cy="15" r="12" fill="none" stroke="${PET_L}" stroke-width="2"/><path d="${ponta}" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linecap="round"/>`);
+}
 export const PET_ITENS = {
   caminha: { nome: 'Caminha', grupo: 'movel', w: 110, uso: 'dormir', sobe: 10, svg: pS(110, 44, `<path d="M4 40 q0 -26 20 -26 h62 q20 0 20 26z" fill="#c9705a" stroke="${PET_L}" stroke-width="2"/><ellipse cx="55" cy="32" rx="42" ry="9" fill="#f6d9b8" stroke="${PET_L}" stroke-width="2"/><path d="M16 22 q6 -6 12 0 M82 22 q6 -6 12 0" stroke="#f6d9b8" stroke-width="2" fill="none" opacity=".7"/>`) },
   almofada: { nome: 'Almofada', grupo: 'movel', w: 80, uso: 'dormir', sobe: 12, svg: pS(80, 26, `<path d="M4 18 q0 -12 14 -12 h44 q14 0 14 12 q0 6 -14 6 h-44 q-14 0 -14 -6z" fill="#8fb3d9" stroke="${PET_L}" stroke-width="2"/><circle cx="40" cy="14" r="2.5" fill="${PET_L}"/><path d="M10 10 l6 4 M70 10 l-6 4" stroke="${PET_L}" stroke-width="1.6"/>`) },
@@ -230,11 +306,29 @@ export const PET_ITENS = {
   poleiro: { nome: 'Poleiro', grupo: 'movel', w: 70, uso: 'poleiro', sobe: 84, svg: pS(70, 110, `<rect x="31" y="20" width="8" height="84" fill="#a77b58" stroke="${PET_L}" stroke-width="2"/><rect x="6" y="16" width="58" height="7" rx="3.5" fill="#8a5f3f" stroke="${PET_L}" stroke-width="2"/><path d="M14 104 h42" stroke="${PET_L}" stroke-width="4" stroke-linecap="round"/><path d="M54 16 q8 -10 12 -2 q-6 2 -12 2z" fill="#7fb069"/>`) },
   agua: { nome: 'Pote de água', grupo: 'movel', w: 54, uso: 'beber', svg: pS(54, 24, `<path d="M4 6 h46 l-5 16 h-36z" fill="#7fa8c9" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/><ellipse cx="27" cy="7" rx="21" ry="4" fill="#bfe3ff" stroke="${PET_L}" stroke-width="1.5"/>`) },
   planta: { nome: 'Plantinha', grupo: 'movel', w: 56, uso: 'cheirar', svg: pS(56, 90, `<path d="M28 56 q-26 -10 -18 -40 q14 10 18 40z M28 56 q26 -12 20 -44 q-16 12 -20 44z M28 58 q-4 -30 2 -54 q8 26 -2 54z" fill="#6fa55a" stroke="${PET_L}" stroke-width="1.6"/><path d="M12 58 h32 l-4 30 h-24z" fill="#c9705a" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/>`) },
+  caixa: { nome: 'Caixa de papelão', grupo: 'movel', w: 86, uso: 'caixa', toca: true,
+    svg: pS(86, 60, `<path d="M8 22 l-6 -14 l22 6z M78 22 l6 -14 l-22 6z" fill="#c99a62" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/><rect x="8" y="20" width="70" height="38" fill="#7a5532"/>`),
+    frenteSvg: pS(86, 60, `<path d="M8 30 h70 v28 h-70z" fill="#d8ab72" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/><path d="M8 30 l-8 -10 l14 0z M78 30 l8 -10 l-14 0z" fill="#e3bb85" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round"/><path d="M30 44 h26" stroke="#b78a55" stroke-width="3" stroke-linecap="round"/>`) },
+  tunel: { nome: 'Túnel', grupo: 'movel', w: 132, uso: 'tunel', toca: true,
+    svg: pS(132, 56, `<ellipse cx="14" cy="30" rx="11" ry="25" fill="#3b2a4a"/><ellipse cx="118" cy="30" rx="11" ry="25" fill="#3b2a4a"/>`),
+    frenteSvg: pS(132, 56, `<path d="M14 5 h104 q12 0 12 25 q0 25 -12 25 h-104 q-12 0 -12 -25 q0 -25 12 -25z" fill="#8f7ad6" stroke="${PET_L}" stroke-width="2"/>${[34, 54, 74, 94].map((x) => `<path d="M${x} 6 q-6 24 0 48" stroke="#b7a6f0" stroke-width="5" fill="none"/>`).join('')}<ellipse cx="14" cy="30" rx="9" ry="22" fill="#3b2a4a" stroke="${PET_L}" stroke-width="2"/><path d="M116 8 q12 4 12 22 q0 18 -12 22" fill="none" stroke="${PET_L}" stroke-width="2"/>`) },
+  trampolim: { nome: 'Cama elástica', grupo: 'movel', w: 100, uso: 'pular', toca: true, sobe: 22,
+    svg: pS(100, 34, `<path d="M14 22 l-6 11 M86 22 l6 11 M50 24 v9" stroke="${PET_L}" stroke-width="3" stroke-linecap="round"/><g class="mola"><ellipse cx="50" cy="16" rx="47" ry="8" fill="#5a8fd8" stroke="${PET_L}" stroke-width="2"/><ellipse class="tela" cx="50" cy="15" rx="38" ry="5" fill="#2d3a5a"/></g>`) },
+  rede: { nome: 'Rede', grupo: 'movel', w: 150, uso: 'dormir', sobe: 30, toca: true,
+    svg: pS(150, 96, `<path d="M8 96 v-84 M142 96 v-84" stroke="#8a5f3f" stroke-width="6" stroke-linecap="round"/><g class="pano"><path d="M12 18 q63 70 126 0" fill="none" stroke="${PET_L}" stroke-width="1.5"/><path d="M14 20 q61 58 122 0 q-61 44 -122 0z" fill="#e88f6a" stroke="${PET_L}" stroke-width="2"/><path d="M30 30 q45 30 90 0" stroke="#f6c66b" stroke-width="3" fill="none"/></g>`) },
+  aquario: { nome: 'Aquário', grupo: 'movel', w: 74, uso: 'aquario', toca: true,
+    svg: pS(74, 66, `<path d="M14 6 h46 q16 14 12 34 q-4 22 -35 24 q-31 -2 -35 -24 q-4 -20 12 -34z" fill="#cfe9f7" stroke="${PET_L}" stroke-width="2"/><path d="M6 24 q31 6 62 0 q2 30 -31 38 q-33 -8 -31 -38z" fill="#7fc1e4" opacity=".75"/><path d="M10 56 q27 10 54 0" stroke="#e6cf9a" stroke-width="6" fill="none"/><path d="M20 58 q-4 -14 2 -22 M24 58 q4 -10 0 -18" stroke="#5aa469" stroke-width="2.5" fill="none" stroke-linecap="round"/><g class="peixe p-a"><path d="M30 38 q8 -7 16 0 q-8 7 -16 0z M30 38 l-6 -4 v8z" fill="#f08a2c" stroke="${PET_L}" stroke-width="1.2"/><circle cx="42" cy="37" r="1.2" fill="${PET_L}"/></g><g class="peixe p-b"><path d="M42 48 q6 -5 12 0 q-6 5 -12 0z M42 48 l-5 -3 v6z" fill="#f2c94c" stroke="${PET_L}" stroke-width="1.2"/><circle cx="51" cy="47" r="1" fill="${PET_L}"/></g><g class="bolhas-aq"><circle cx="52" cy="30" r="1.8" fill="none" stroke="#fff"/><circle cx="55" cy="22" r="1.3" fill="none" stroke="#fff"/></g><path d="M16 14 q6 -4 12 -4" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>`) },
+  sininho: { nome: 'Sininho', grupo: 'movel', w: 44, uso: 'sino', toca: true,
+    svg: pS(44, 82, `<path d="M8 80 h28 M22 80 v-70 h14" stroke="#8a5f3f" stroke-width="4" stroke-linecap="round" fill="none"/><g class="sino"><path d="M36 10 v8" stroke="${PET_L}" stroke-width="1.6"/><path d="M28 36 q0 -18 8 -18 q8 0 8 18z" fill="#f2c94c" stroke="${PET_L}" stroke-width="2" stroke-linejoin="round" transform="translate(-4 0)"/><circle cx="32" cy="38" r="2.6" fill="#c98f1c" stroke="${PET_L}" stroke-width="1.2"/></g>`) },
+  catavento: { nome: 'Cata-vento', grupo: 'movel', w: 50, uso: 'catavento', toca: true,
+    svg: pS(50, 96, `<path d="M25 30 v64" stroke="#8a5f3f" stroke-width="3.5" stroke-linecap="round"/><g class="rotor">${['#e85d75', '#5a8fd8', '#f2c94c', '#7fb069'].map((c, i) => `<path d="M25 25 l0 -20 q12 6 0 20z" fill="${c}" stroke="${PET_L}" stroke-width="1.5" stroke-linejoin="round" transform="rotate(${i * 90} 25 25)"/>`).join('')}<circle cx="25" cy="25" r="3" fill="#fff" stroke="${PET_L}" stroke-width="1.5"/></g>`) },
   bola: { nome: 'Bolinha', grupo: 'brinquedo', w: 26, uso: 'brincar', svg: pS(26, 26, `<circle cx="13" cy="13" r="11" fill="#e85d5d" stroke="${PET_L}" stroke-width="2"/><path d="M4 10 q9 6 18 0" stroke="#fff" stroke-width="2.4" fill="none"/>`) },
   novelo: { nome: 'Novelo de lã', grupo: 'brinquedo', w: 30, uso: 'brincar', svg: pS(34, 30, `<circle cx="15" cy="15" r="12" fill="#d77fb0" stroke="${PET_L}" stroke-width="2"/><path d="M5 11 q10 -4 18 6 M6 18 q10 -6 18 4 M10 5 q6 10 2 22" stroke="#b85b93" stroke-width="1.6" fill="none"/><path d="M26 20 q6 4 6 8" stroke="#d77fb0" stroke-width="2" fill="none"/>`) },
   ratinho: { nome: 'Ratinho de pelúcia', grupo: 'brinquedo', w: 38, uso: 'brincar', svg: pS(40, 24, `<path d="M4 20 q-2 -14 14 -14 q12 0 18 12 q-2 4 -8 4z" fill="#9aa0a6" stroke="${PET_L}" stroke-width="2"/><circle cx="16" cy="7" r="4" fill="#f4a3b5" stroke="${PET_L}" stroke-width="1.5"/><circle cx="31" cy="15" r="1.4" fill="${PET_L}"/><path d="M4 18 q-6 2 -2 6" stroke="${PET_L}" stroke-width="1.6" fill="none"/>`) },
   osso: { nome: 'Ossinho', grupo: 'brinquedo', w: 40, uso: 'brincar', svg: pS(44, 20, `<path d="M10 6 a5 5 0 1 0 -2 8 h28 a5 5 0 1 0 -2 -8z" transform="translate(0 0)" fill="#f6ecd8" stroke="${PET_L}" stroke-width="2"/>`) },
   cenoura: { nome: 'Cenourinha', grupo: 'brinquedo', w: 36, uso: 'brincar', svg: pS(40, 22, `<path d="M8 6 q24 -2 28 5 q-4 7 -28 5z" fill="#f08a2c" stroke="${PET_L}" stroke-width="2"/><path d="M8 8 l-6 -5 M8 11 l-7 0 M8 14 l-6 5" stroke="#6fa55a" stroke-width="2.4" stroke-linecap="round"/>`) },
+  praia: { nome: 'Bola de praia', grupo: 'brinquedo', w: 46, uso: 'brincar', toca: true, quica: true, rola: true,
+    svg: pS(46, 46, `<circle cx="23" cy="23" r="20" fill="#fff" stroke="${PET_L}" stroke-width="2"/>${['#e85d5d', '#5a8fd8', '#f2c94c'].map((c, i) => `<path d="M23 23 L${23 + 20 * Math.cos((i * 120 - 90) * Math.PI / 180)} ${23 + 20 * Math.sin((i * 120 - 90) * Math.PI / 180)} A20 20 0 0 1 ${23 + 20 * Math.cos((i * 120 - 30) * Math.PI / 180)} ${23 + 20 * Math.sin((i * 120 - 30) * Math.PI / 180)}z" fill="${c}"/>`).join('')}<circle cx="23" cy="23" r="20" fill="none" stroke="${PET_L}" stroke-width="2"/><circle cx="23" cy="23" r="4" fill="#fff" stroke="${PET_L}" stroke-width="1.5"/><path d="M11 13 q4 -5 10 -6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>`) },
   pena: { nome: 'Varinha de pena', grupo: 'brinquedo', w: 34, uso: 'brincar', svg: pS(36, 40, `<path d="M18 38 q2 -14 0 -22" stroke="${PET_L}" stroke-width="2" fill="none"/><path d="M18 18 q-12 -6 -6 -16 q10 4 6 16z M18 18 q12 -6 6 -16 q-10 4 -6 16z" fill="#7fc4c9" stroke="${PET_L}" stroke-width="1.5"/>`) },
 };
 export const PET_COMIDAS = [
@@ -262,6 +356,12 @@ function petRuido(ctx) {
 export function petSomExtra(tipo) {
   const ctx = petAudio(); if (!ctx) return;
   const t = ctx.currentTime + 0.01;
+  if (tipo === 'sino') { [1, 2.76, 5.4].forEach((m, i) => petVoz(ctx, { t0: t, dur: 1.4 - i * 0.35, freqs: [1150 * m, 1150 * m], tipo: 'sine', filtro: 1150 * m, q: 0.5, vol: 0.12 / (i + 1) })); return; }
+  if (tipo === 'boing') { petVoz(ctx, { t0: t, dur: 0.45, freqs: [140, 420, 180], tipo: 'sine', filtro: 400, q: 0.4, vol: 0.2, vib: 30, vibHz: 18 }); return; }
+  if (tipo === 'agua') { for (let i = 0; i < 4; i++) petVoz(ctx, { t0: t + i * 0.08 + Math.random() * 0.04, dur: 0.07, freqs: [500 + Math.random() * 300, 1300 + Math.random() * 400], tipo: 'sine', filtro: 1000, q: 0.5, vol: 0.08 }); return; }
+  if (tipo === 'folhas') { petSopro(ctx, { t0: t, dur: 0.35, filtro: 4200, q: 0.7, vol: 0.06, tipo: 'highpass', ataque: 0.05 }); return; }
+  if (tipo === 'vento') { petSopro(ctx, { t0: t, dur: 0.9, filtro: 500, filtro2: 1400, q: 1.5, vol: 0.05, ataque: 0.2 }); return; }
+  if (tipo === 'pop') { petVoz(ctx, { t0: t, dur: 0.06, freqs: [900, 300], tipo: 'sine', filtro: 600, q: 0.5, vol: 0.18 }); return; }
   if (tipo === 'mastiga') {
     for (let i = 0; i < 3; i++) {
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t0 = t + i * 0.16;
