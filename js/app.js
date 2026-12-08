@@ -4,7 +4,7 @@ import {
   periodRange, shiftPeriod, rangeSummary,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
-import { PET_TIPOS, PET_CORES, PET_GATOS, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld } from './pet.js';
+import { PET_TIPOS, PET_CORES, PET_GATOS, PET_RACAS, PET_HUMOR_NOME, petComandosDe, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld } from './pet.js';
 import { createLocalStore, createCloudStore, createArtifactStore, newId, slugApelido } from './store.js';
 
 /* ---------- Constantes ---------- */
@@ -157,6 +157,7 @@ function renderPet(esconder) {
   if (location.hostname === 'localhost') window.__mundo = mundo;
   const vis = !esconder && p.ligado;
   mundo.atualizar(p, vis);
+  mundo.contexto({ cronometro: !!data.ponto && !data.ponto.pausadoEm });
   if (vis && !renderPet.oi) { renderPet.oi = true; const n = (data.settings.nome || conta?.nome || '').trim().split(/\s+/)[0];
     setTimeout(() => mundo.falar(`Oi${n ? ', ' + n : ''}! ${sorteia(['Que bom te ver.', 'Vamos nessa?', 'Senti sua falta!'])}`), 1400); }
   $('#btnCant').hidden = !vis;
@@ -179,7 +180,7 @@ function abrirCant(tab) { if (tab) cantTab = tab; drawCant(); const d = $('#dlgC
 function drawCant() {
   const p = petCfg(), nm = p.nome || (PET_TIPOS.find(([k]) => k === p.tipo) || [, 'bichinho'])[1].toLowerCase();
   const bar = Math.round(mundo?.barriga() ?? 100);
-  const T = [['comida', 'Comida'], ['brincar', 'Brincar'], ['movel', 'Móveis'], ['brinquedo', 'Brinquedos'], ['opcoes', 'Opções']];
+  const T = [['comida', 'Comida'], ['brincar', 'Brincar'], ['truques', 'Truques'], ['movel', 'Móveis'], ['brinquedo', 'Brinquedos'], ['opcoes', 'Opções']];
   const card = (attrs, ico, nome, sub = '') => `<button class="cc" ${attrs}><span class="cc-i">${ico}</span><b>${esc(nome)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
   let corpo = '';
   if (cantTab === 'comida') {
@@ -188,6 +189,13 @@ function drawCant() {
   } else if (cantTab === 'brincar') {
     const ic = (k) => PET_ITENS[k].svg;
     corpo = `<div class="ccs">${card('data-jogo="bola"', ic('bola'), 'Jogar bolinha', 'ela corre atrás')}${card('data-jogo="cacar"', p.tipo === 'gato' ? '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="6" fill="#ff2a2a"/><circle cx="15" cy="15" r="11" fill="#ff2a2a" opacity=".25"/></svg>' : '<svg viewBox="0 0 40 30"><path d="M20 15 q-14 -16 -18 -6 q2 10 18 6z M20 15 q14 -16 18 -6 q-2 10 -18 6z M20 15 q-12 12 -14 8 q0 -6 14 -8z M20 15 q12 12 14 8 q0 -6 -14 -8z" fill="#f2a7b8" stroke="#4a3426" stroke-width="1.5"/><path d="M20 8 v16" stroke="#4a3426" stroke-width="2.4" stroke-linecap="round"/></svg>', p.tipo === 'gato' ? 'Luzinha de laser' : 'Caçar borboleta', 'por 10 segundos')}${card('data-jogo="bolhas"', '<svg viewBox="0 0 30 30"><circle cx="12" cy="16" r="9" fill="#bfe3ff" stroke="#7fa8c9" stroke-width="1.5" opacity=".9"/><circle cx="22" cy="9" r="5" fill="#bfe3ff" stroke="#7fa8c9" stroke-width="1.5"/><path d="M8 12 q2 -3 5 -3" stroke="#fff" stroke-width="1.6" fill="none"/></svg>', 'Bolhas de sabão', 'clique para estourar')}${card('data-jogo="carinho"', '<svg viewBox="0 0 24 22"><path d="M12 21s-9-5.6-9-12A5 5 0 0 1 12 6a5 5 0 0 1 9 3c0 6.4-9 12-9 12z" fill="#e85d75"/></svg>', 'Fazer carinho', 'ou clique nele')}</div>`;
+  } else if (cantTab === 'truques') {
+    const cmds = petComandosDe(p.tipo, p.tipo === 'cachorro' ? p.raca || 'classico' : ''), nv = mundo?.nivel ?? 0, xp = p.treino?.xp || 0, prox = 3 * (nv + 1) ** 2;
+    corpo = `<p class="note" style="margin-top:0">Peça um truque. Nem sempre ${esc(nm)} obedece: depende do humor, do sono e da fome. Cada acerto treina, e um petisco logo depois ajuda.</p>
+      <div class="treino"><b>Nível ${nv}</b><div class="bb"><i style="width:${Math.min(100, Math.round(((xp - 3 * nv ** 2) / Math.max(1, prox - 3 * nv ** 2)) * 100))}%"></i></div><small>${xp} acerto${xp === 1 ? '' : 's'}</small></div>
+      <div class="cmds">${cmds.map(([k, l]) => `<button class="chip cmd" data-cmd="${k}">${l}</button>`).join('')}</div>
+      <div class="cmds" style="margin-top:12px"><button class="btn pri" id="cantPetisco">Dar petisco</button><button class="btn" id="cantChamar">Chamar ${esc(p.nome || nm)}</button></div>
+      <p class="note">Dicas: clique no chão para ele ir até lá; dois cliques no chão jogam a bolinha, e ele traz de volta. Faça carinho na cabeça, na barriga ou no rabo (cada lugar tem uma reação) e segure o clique para dar um abraço.</p>`;
   } else if (cantTab === 'movel' || cantTab === 'brinquedo') {
     const itens = p.itens || [], lista = Object.entries(PET_ITENS).filter(([, d]) => d.grupo === cantTab);
     const n = (k) => itens.filter((i) => i.k === k).length;
@@ -203,6 +211,7 @@ function drawCant() {
   }
   $('#dlgCant').innerHTML = `
     <div class="dlg-h"><h2 id="cantTit">Cantinho ${p.nome ? 'de ' + esc(p.nome) : 'do bichinho'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
+    ${mundo ? `<div class="humor"><span>Humor: <b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b></span><span class="hb" title="Energia">Energia <i><b style="width:${Math.round(mundo.energia)}%"></b></i></span><span class="hb" title="Alegria">Alegria <i><b style="width:${Math.round(mundo.alegria)}%"></b></i></span></div>` : ''}
     <div class="barriga"><span>Barriguinha</span><div class="bb"><i style="width:${bar}%" class="${bar < 30 ? 'fome' : ''}"></i></div><small>${bar < 30 ? `${esc(nm)} está com fome!` : bar < 70 ? 'dá para um lanchinho' : 'cheia'}</small></div>
     ${(() => { const g = mundo?.gordura() ?? 0; return g > 0.05 ? `<p class="note cant-peso">${g > 0.7 ? 'Bem gordinho! Fica mais lento e volta ao normal aos poucos sem comer.' : g > 0.35 ? 'Ficou fofinho de tanto comer.' : 'Um pouquinho mais redondo depois do lanche.'}</p>` : ''; })()}
     <div class="dlg-tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" data-ct="${k}" aria-selected="${cantTab === k}">${l}</button>`).join('')}</div>
@@ -226,6 +235,10 @@ function bindCant() {
     if (tr) { const it = (petCfg().itens || []).find((i) => i.id === tr.dataset.tirar); await savePet({ itens: (petCfg().itens || []).filter((i) => i.id !== tr.dataset.tirar) }); if (it) toast(`${PET_ITENS[it.k]?.nome || 'Item'} saiu do cantinho.`); return; }
     if (e.target.closest('#cantTudo')) { const antes = petCfg().itens || []; await savePet({ itens: [] }); toast('Cantinho vazio.', 'Desfazer', () => savePet({ itens: antes })); return; }
     if (e.target.closest('#cantArrumar')) { d.close(); mundo.arrumar(true); $('#petEdit').hidden = false; return; }
+    const cm = e.target.closest('[data-cmd]');
+    if (cm) { const r = mundo.comando(cm.dataset.cmd); cm.classList.remove('ok', 'nao'); void cm.offsetWidth; cm.classList.add(r.ok ? 'ok' : 'nao'); if (r.msg) toast(r.msg); setTimeout(() => { if (d.open && cantTab === 'truques') drawCant(); }, 1200); return; }
+    if (e.target.closest('#cantPetisco')) { mundo.petisco(); return; }
+    if (e.target.closest('#cantChamar')) { d.close(); mundo.chamar(); return; }
     if (e.target.closest('#cantSeguir')) return savePet({ seguir: !petCfg().seguir });
     if (e.target.closest('#cantAndar')) return savePet({ andar: !petCfg().andar });
     if (e.target.closest('#cantSom')) return savePet({ som: !petCfg().som });
@@ -649,9 +662,10 @@ function drawAjustes() {
   } else if (ajTab === 'bichinho') {
     const p = petCfg();
     corpo = `<div class="petaj">
-        <button class="petprev" id="petPrev" aria-label="Fazer carinho">${petSVG(p.tipo, p.cor)}</button>
+        <button class="petprev" id="petPrev" aria-label="Fazer carinho">${petSVG(p.tipo, p.cor, p.raca)}</button>
         <p class="note" style="text-align:center;margin:4px 0 14px">Clique no bichinho para fazer carinho. <button class="add" id="abrirCant" style="margin:0 0 0 6px">Abrir o cantinho</button></p>
         <div class="f"><label>Bicho</label><div class="pettipos">${PET_TIPOS.map(([k, l]) => `<button class="pettipo" data-pt="${k}" aria-pressed="${p.tipo === k}">${petSVG(k, p.cor)}<span>${l}</span></button>`).join('')}</div></div>
+        ${p.tipo === 'cachorro' ? `<div class="f"><label>Raça</label><div class="racas">${PET_RACAS.map(([k, l, r]) => `<button class="raca" data-raca="${k}" aria-pressed="${(p.raca || 'classico') === k}">${petSVG('cachorro', r.cor || p.cor, k)}<span>${l}</span></button>`).join('')}</div><small class="note">Ao escolher uma raça, a cor muda para a dela. Dá para trocar a cor depois.</small></div>` : ''}
         <div class="f"><label>Cor</label><div class="pal">${p.tipo === 'gato' ? PET_GATOS.map(([c, l]) => `<button class="sw esp ${c}" data-pc="${c}" aria-pressed="${p.cor === c}" title="${l}" aria-label="${l}"></button>`).join('') : ''}${PET_CORES.map(([c, l]) => `<button class="sw" data-pc="${c}" style="background:${c}" aria-pressed="${p.cor === c}" title="${l}" aria-label="${l}"></button>`).join('')}</div>
           ${p.tipo === 'gato' ? '<small class="note">As duas primeiras são pelagens de gato: frajola (preto e branco) e gato preto de olhos amarelos.</small>' : ''}</div>
         <div class="f"><label for="petNome">Nome do bichinho</label><input class="line" id="petNome" value="${esc(p.nome)}" placeholder="Ex.: Paçoca" maxlength="24"></div>
@@ -722,6 +736,7 @@ function bindAjustes() {
     if (e.target.closest('#abrirCant')) { d.close(); return abrirCant(); }
     if (e.target.closest('#petPrev')) { const p = petCfg(); return carinho(e.target.closest('#petPrev'), p.tipo, p.som); }
     const pt = e.target.closest('[data-pt]'); if (pt) { const esp = PET_GATOS.some(([k]) => k === petCfg().cor); await savePet({ tipo: pt.dataset.pt, ...(esp && pt.dataset.pt !== 'gato' ? { cor: PET_PADRAO.cor } : {}) }); drawAjustes(); const p = petCfg(); return carinho($('#petPrev'), p.tipo, p.som); }
+    const rc = e.target.closest('[data-raca]'); if (rc) { const r = PET_RACAS.find(([k]) => k === rc.dataset.raca); await savePet({ raca: rc.dataset.raca, ...(r?.[2].cor ? { cor: r[2].cor } : {}) }); drawAjustes(); return carinho($('#petPrev'), 'cachorro', petCfg().som); }
     const pc = e.target.closest('[data-pc]'); if (pc) { await savePet({ cor: pc.dataset.pc }); drawAjustes(); return carinho($('#petPrev'), petCfg().tipo, false); }
     if (e.target.closest('#swPet')) { await savePet({ ligado: !petCfg().ligado }); return drawAjustes(); }
     if (e.target.closest('#swPetAndar')) { await savePet({ andar: !petCfg().andar }); return drawAjustes(); }

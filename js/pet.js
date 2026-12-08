@@ -32,7 +32,8 @@ export function petPaleta(tipo, cor) {
   if (gatoPreto) { olho = '#d8d33c'; brilho = '#ffffff'; claro = petMix(c, '#ffffff', 0.08); }
   return { c, claro, fundo, linha, olho, brilho, frajola, gatoPreto, escuro, rosa: '#f4a3b5' };
 }
-export function petSVG(tipo, cor) {
+export function petSVG(tipo, cor, raca) {
+  if (tipo === 'cachorro' && raca && raca !== 'classico') return petCaoFrente(cor, raca);
   const frajola = tipo === 'gato' && cor === 'frajola', gatoPreto = tipo === 'gato' && cor === 'preto';
   const c = frajola ? '#2b2624' : gatoPreto ? '#1c1817' : /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : PET_PADRAO.cor;
   const escuro = petLum(c) < 0.3;
@@ -216,9 +217,167 @@ export function petCoracoes(el, n = 7) {
 }
 
 
+// ---------- Raças de cachorro (desenho paramétrico, de frente e de lado) ----------
+export const PET_RACAS = [
+  ['classico', 'Fofinho (clássico)', {}],
+  ['caramelo', 'Vira-lata caramelo', { cor: '#d9963f', orelha: 'semi', focinho: 'medio', rabo: 'curvo', marcas: ['peito'] }],
+  ['fiapo', 'Fiapo de manga', { cor: '#e9c77f', orelha: 'pequena', focinho: 'curto', pelo: 'desgrenhado', tam: 0.82, pernas: 0.8, rabo: 'pluma', marcas: ['peito'] }],
+  ['pitbull', 'Pitbull', { cor: '#8b8f99', orelha: 'rosa', focinho: 'largo', cabeca: 1.12, corpoL: 1.12, rabo: 'fino', marcas: ['peito', 'listra'] }],
+  ['salsicha', 'Salsicha', { cor: '#9a4a2a', orelha: 'longa', focinho: 'longo', pernas: 0.45, corpoC: 1.35, rabo: 'fino', tam: 0.92 }],
+  ['poodle', 'Poodle', { cor: '#f4ead8', orelha: 'pompom', focinho: 'longo', pelo: 'pompom', rabo: 'pompom' }],
+  ['husky', 'Husky', { cor: '#7d8590', orelha: 'empe', focinho: 'medio', rabo: 'enrolado', marcas: ['husky'], olho: '#4f9de0' }],
+  ['pug', 'Pug', { cor: '#e3c79c', orelha: 'botao', focinho: 'chato', rabo: 'enrolado', marcas: ['mascara', 'rugas'], tam: 0.85, pernas: 0.8, cabeca: 1.06 }],
+  ['golden', 'Golden', { cor: '#e2a85a', orelha: 'longa', focinho: 'medio', pelo: 'fofo', rabo: 'pluma' }],
+  ['labrador', 'Labrador', { cor: '#2d2826', orelha: 'caida', focinho: 'medio', rabo: 'fino' }],
+  ['dalmata', 'Dálmata', { cor: '#fbfbfb', orelha: 'caida', focinho: 'medio', marcas: ['pintas'], rabo: 'fino' }],
+  ['chihuahua', 'Chihuahua', { cor: '#dcb27c', orelha: 'grande', focinho: 'curto', tam: 0.72, olhoG: 1.25, rabo: 'fino', pernas: 0.9 }],
+  ['pastor', 'Pastor-alemão', { cor: '#c98b4a', orelha: 'empe', focinho: 'longo', marcas: ['sela', 'focinhoEscuro'], rabo: 'pluma' }],
+  ['shihtzu', 'Shih-tzu', { cor: '#f1e6d6', orelha: 'longa', focinho: 'chato', pelo: 'longo', marcas: ['manchaCab', 'laco'], tam: 0.82, pernas: 0.65 }],
+  ['border', 'Border collie', { cor: '#2b2624', orelha: 'semi', focinho: 'longo', marcas: ['colar', 'listraBranca'], rabo: 'pluma' }],
+  ['beagle', 'Beagle', { cor: '#c98545', orelha: 'longa', focinho: 'medio', marcas: ['sela', 'peito', 'listraBranca'], rabo: 'fino' }],
+  ['bulldog', 'Buldogue francês', { cor: '#b9aea2', orelha: 'morcego', focinho: 'chato', tam: 0.82, pernas: 0.72, corpoL: 1.12, rabo: 'cotoco', marcas: ['peito'] }],
+  ['lulu', 'Lulu da Pomerânia', { cor: '#e48a3a', orelha: 'pequena', focinho: 'curto', pelo: 'fofo', tam: 0.78, pernas: 0.6, rabo: 'enrolado' }],
+];
+export const petRaca = (r) => (PET_RACAS.find((x) => x[0] === r) || PET_RACAS[0])[2];
+// Contorno felpudo: elipse com bolinhas.
+function PET_fofo(cx, cy, rx, ry, n = 16, amp = 2.4, bico = false) {
+  let d = '';
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2, a2 = ((i + 0.5) / n) * Math.PI * 2, k = bico ? 1.12 : 1.06;
+    const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry, mx = cx + Math.cos(a2) * rx * k + Math.cos(a2) * amp, my = cy + Math.sin(a2) * ry * k + Math.sin(a2) * amp;
+    d += i === 0 ? `M${x.toFixed(1)} ${y.toFixed(1)}` : ` Q${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d + 'z';
+}
+function PET_forma(cx, cy, rx, ry, pelo, fill, st, cls = '') {
+  const c = cls ? ` class="${cls}"` : '';
+  if (pelo === 'fofo' || pelo === 'longo') return `<path${c} d="${PET_fofo(cx, cy, rx, ry, 18, 2.2)}" fill="${fill}" ${st}/>`;
+  if (pelo === 'desgrenhado') return `<path${c} d="${PET_fofo(cx, cy, rx, ry, 13, 3.4, true)}" fill="${fill}" ${st}/>`;
+  if (pelo === 'pompom') return `<path${c} d="${PET_fofo(cx, cy, rx, ry, 22, 1.6)}" fill="${fill}" ${st}/>`;
+  return `<ellipse${c} cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${st}/>`;
+}
+function petCaoCores(P, R) {
+  const escuro = R.cor && P.escuro ? petMix(P.c, '#ffffff', 0.2) : petMix(P.c, '#1c1410', 0.62);
+  const branco = '#fbfaf7';
+  return { escuro, branco, olho: R.olho || P.olho };
+}
+export function petCaoFrente(cor, raca) {
+  const R = petRaca(raca), P = petPaleta('cachorro', cor), { c, claro, fundo, linha, rosa, brilho } = P, K = petCaoCores(P, R);
+  const st = `stroke="${linha}" stroke-width="2" stroke-linejoin="round"`, M = R.marcas || [], hw = R.cabeca || 1, bw = R.corpoL || 1, og = R.olhoG || 1;
+  const sem = PET_semente(raca + cor);
+  // rabo
+  const rs = { curvo: ['M84 96 q16 -6 14 -22', 9, 5], fino: ['M84 98 q14 -4 12 -20', 6, 3], enrolado: ['M84 94 q14 0 12 -12 q-2 -8 -10 -4', 9, 5], pluma: ['M84 96 q18 -4 16 -24', 13, 9], pompom: ['M84 96 q12 -4 12 -18', 5, 2.5], cotoco: ['M84 98 q5 -2 6 -6', 8, 4] }[R.rabo || 'curvo'];
+  let atras = `<path class="pet-rabo" d="${rs[0]}" fill="none" stroke="${linha}" stroke-width="${rs[1]}" stroke-linecap="round"/><path class="pet-rabo" d="${rs[0]}" fill="none" stroke="${R.rabo === 'pluma' ? claro : c}" stroke-width="${rs[2]}" stroke-linecap="round"/>`;
+  if (R.rabo === 'pompom') atras += `<circle class="pet-rabo" cx="96" cy="77" r="7" fill="${c}" ${st}/>`;
+  // corpo
+  let corpo = `<g class="pet-barriga">${PET_forma(60, 96, 27 * bw, 19, R.pelo, c, st, 'pet-corpo')}`;
+  if (M.includes('sela')) corpo += `<path d="M38 88 q22 -14 44 0 q-4 -8 -22 -10 q-18 2 -22 10z" fill="${K.escuro}"/>`;
+  corpo += `<ellipse cx="60" cy="100" rx="${15 * bw}" ry="11" fill="${M.includes('peito') || M.includes('husky') || M.includes('colar') ? K.branco : claro}"/>`;
+  if (M.includes('colar')) corpo += `<path d="M40 84 q20 10 40 0 v6 q-20 8 -40 0z" fill="${K.branco}"/>`;
+  if (M.includes('pintas')) for (let i = 0; i < 7; i++) corpo += `<circle cx="${(40 + sem() * 40).toFixed(1)}" cy="${(86 + sem() * 20).toFixed(1)}" r="${(1.6 + sem() * 2.2).toFixed(1)}" fill="#1c1817"/>`;
+  if (R.pelo === 'pompom') corpo += `<circle cx="44" cy="110" r="7" fill="${c}" ${st}/><circle cx="76" cy="110" r="7" fill="${c}" ${st}/>`;
+  const pata = M.includes('husky') || M.includes('colar') || M.includes('listraBranca') ? K.branco : c;
+  corpo += `<ellipse cx="47" cy="112" rx="7" ry="4.5" fill="${pata}" ${st}/><ellipse cx="73" cy="112" rx="7" ry="4.5" fill="${pata}" ${st}/></g>`;
+  // orelhas (coordenadas da orelha esquerda; a direita é espelhada)
+  const ore = {
+    caida: `<path d="M33 42 q-14 4 -10 28 q2 8 10 4 q4 -14 6 -26z" fill="${fundo}" ${st}/>`,
+    semi: `<path d="M34 44 l2 -26 l18 14z" fill="${c}" ${st}/><path d="M36 18 l-7 10 l8 3z" fill="${fundo}" ${st}/>`,
+    empe: `<path d="M33 44 l3 -32 l20 16z" fill="${c}" ${st}/><path d="M38 36 l2 -16 l9 8z" fill="${M.includes('husky') ? K.branco : rosa}"/>`,
+    pequena: `<path d="M38 38 l2 -16 l12 10z" fill="${c}" ${st}/>`,
+    rosa: `<path d="M34 40 q-10 -4 -6 -14 q10 0 14 10z" fill="${fundo}" ${st}/>`,
+    longa: `<path d="M32 42 q-16 6 -12 40 q4 8 12 2 q2 -24 6 -36z" fill="${fundo}" ${st}/>`,
+    pompom: `<path d="${PET_fofo(26, 62, 9, 18, 12, 1.8)}" fill="${c}" ${st}/>`,
+    grande: `<path d="M38 44 l-20 -30 l32 12z" fill="${c}" ${st}/><path d="M36 38 l-11 -16 l17 7z" fill="${rosa}"/>`,
+    botao: `<path d="M34 34 q-10 0 -8 12 l12 -4z" fill="${K.escuro}" ${st}/>`,
+    morcego: `<path d="M38 42 q-12 -28 2 -34 q12 6 10 28z" fill="${c}" ${st}/><path d="M40 36 q-6 -18 1 -22 q6 4 5 18z" fill="${rosa}"/>`,
+  }[R.orelha || 'caida'];
+  const orelhas = `<g class="pet-orelhas">${ore}<g style="transform-box:view-box;transform-origin:0 0" transform="translate(120 0) scale(-1 1)">${ore}</g></g>`;
+  // cabeça
+  const rx = 31 * hw;
+  let cab = PET_forma(60, 58, rx, 28, R.pelo === 'desgrenhado' ? 'desgrenhado' : R.pelo === 'fofo' || R.pelo === 'longo' ? 'fofo' : R.pelo === 'pompom' ? '' : '', c, st);
+  if (R.pelo === 'pompom') cab += `<path d="${PET_fofo(60, 32, 16, 10, 12, 1.6)}" fill="${c}" ${st}/>`;
+  if (R.pelo === 'desgrenhado') cab += `<path d="M48 32 l3 -10 l4 8 l4 -11 l3 10 l5 -8 l1 11" fill="${c}" stroke="${linha}" stroke-width="1.8" stroke-linejoin="round"/>`;
+  if (M.includes('husky')) cab += `<path d="M30 60 q4 -10 14 -8 q8 -2 10 8 q2 -10 6 -10 q4 0 6 10 q2 -10 10 -8 q10 -2 14 8 q-2 22 -30 24 q-28 -2 -30 -24z" fill="${K.branco}"/>`;
+  if (M.includes('manchaCab')) cab += `<ellipse cx="46" cy="54" rx="10" ry="11" fill="${petMix(c, '#7a4b33', 0.75)}"/><ellipse cx="74" cy="54" rx="10" ry="11" fill="${petMix(c, '#7a4b33', 0.75)}"/>`;
+  if (M.includes('listraBranca') || M.includes('listra')) cab += `<path d="M57 32 q3 -2 6 0 l${M.includes('listra') ? 0 : 3} 26 h-${M.includes('listra') ? 6 : 12}z" fill="${K.branco}"/>`;
+  if (M.includes('pintas')) for (let i = 0; i < 5; i++) cab += `<circle cx="${(38 + sem() * 44).toFixed(1)}" cy="${(38 + sem() * 14).toFixed(1)}" r="${(1.4 + sem() * 1.8).toFixed(1)}" fill="#1c1817"/>`;
+  if (M.includes('rugas')) cab += `<path d="M50 42 q10 -4 20 0 M52 47 q8 -3 16 0" fill="none" stroke="${linha}" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>`;
+  // olhos
+  const oy = 55, odx = 13;
+  const olhos = `<g class="pet-olhos"><ellipse cx="${60 - odx}" cy="${oy}" rx="${5 * og}" ry="${6 * og}" fill="${K.olho}"/><ellipse cx="${60 + odx}" cy="${oy}" rx="${5 * og}" ry="${6 * og}" fill="${K.olho}"/>` +
+    (R.olho ? `<circle cx="${60 - odx}" cy="${oy}" r="${2.2 * og}" fill="#16120f"/><circle cx="${60 + odx}" cy="${oy}" r="${2.2 * og}" fill="#16120f"/>` : '') +
+    `<circle cx="${61.5 - odx}" cy="${oy - 2}" r="${1.7 * og}" fill="${R.olho ? '#fff' : brilho}"/><circle cx="${61.5 + odx}" cy="${oy - 2}" r="${1.7 * og}" fill="${R.olho ? '#fff' : brilho}"/></g>` +
+    `<ellipse cx="40" cy="64" rx="5" ry="3" fill="${rosa}" opacity=".55"/><ellipse cx="80" cy="64" rx="5" ry="3" fill="${rosa}" opacity=".55"/>`;
+  // focinho
+  const f = { medio: [72, 13, 10, 67, 5], longo: [74, 12, 12, 68, 5], curto: [70, 10, 7, 66, 4.2], chato: [68, 15, 9, 64, 5.6], largo: [72, 17, 11, 67, 5.6] }[R.focinho || 'medio'];
+  const corFoc = M.includes('mascara') || M.includes('focinhoEscuro') ? K.escuro : M.includes('husky') || M.includes('listraBranca') ? K.branco : claro;
+  let foc = `<ellipse cx="60" cy="${f[0]}" rx="${f[1]}" ry="${f[2]}" fill="${corFoc}"/>`;
+  if (M.includes('mascara')) foc += `<ellipse cx="47" cy="${oy}" rx="8" ry="8" fill="${K.escuro}" opacity=".55"/><ellipse cx="73" cy="${oy}" rx="8" ry="8" fill="${K.escuro}" opacity=".55"/>`;
+  foc += `<ellipse cx="60" cy="${f[3]}" rx="${f[4]}" ry="${f[4] * 0.72}" fill="${linha === '#0d0b0a' ? '#000' : linha}"/>`;
+  const by = f[3] + 3;
+  foc += `<path d="M60 ${by} v4 M54 ${by + 6} q6 4 12 0" fill="none" stroke="${M.includes('mascara') ? '#f3e8da' : linha}" stroke-width="2" stroke-linecap="round"/>`;
+  foc += `<path class="pet-lingua" d="M57 ${by + 7} q3 7 6 0" fill="${rosa}" stroke="${linha}" stroke-width="1.5"/>`;
+  if (R.focinho === 'chato') foc += `<path d="M44 62 q-3 4 0 8 M76 62 q3 4 0 8" fill="none" stroke="${linha}" stroke-width="1.3" opacity=".55"/>`;
+  if (M.includes('laco')) foc += `<path d="M60 30 l-9 -6 v12z M60 30 l9 -6 v12z" fill="#f28aa0" stroke="${linha}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="60" cy="30" r="2.6" fill="#e85d75" stroke="${linha}" stroke-width="1.2"/>`;
+  const tam = R.tam || 1, tf = tam !== 1 ? ` style="transform-box:view-box;transform-origin:0 0" transform="translate(60 118) scale(${tam}) translate(-60 -118)"` : '';
+  return `<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="cachorro" data-raca="${raca}">
+    <g class="pet-tudo"><g${tf}>${atras}${corpo}<g class="pet-cabeca">${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' ? '' : orelhas}${cab}${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' ? orelhas : ''}${olhos}${foc}</g></g></g></svg>`;
+}
+export function petCaoLado(cor, raca) {
+  const R = petRaca(raca), P = petPaleta('cachorro', cor), { c, claro, fundo, linha, rosa } = P, K = petCaoCores(P, R);
+  const st = `stroke="${linha}" stroke-width="2" stroke-linejoin="round"`, M = R.marcas || [], sem = PET_semente(raca + cor + 'l');
+  const L = 32 * (R.pernas || 1), bl = R.corpoC || 1, bw = R.corpoL || 1, hw = R.cabeca || 1;
+  const topo = 98 - L, cy = topo - 2, rx = 32 * bl, ry = 17 * bw, cx = 66 - (bl - 1) * 8;
+  const hx = cx + rx + 4, hy = cy - 20 + (bl > 1.2 ? 8 : 0), hr = 18 * hw;
+  const pata = M.includes('husky') || M.includes('colar') || M.includes('listraBranca') ? K.branco : c;
+  const perna = (cls, x, cor2) => `<g class="pl-perna ${cls}"><rect x="${x - 4.5}" y="${topo}" width="9" height="${L}" rx="4.5" fill="${cor2}" ${st}/><ellipse cx="${x + 1.5}" cy="${topo + L - 1}" rx="6.5" ry="3.6" fill="${cls === 'p3' || cls === 'p4' ? pata : fundo}" ${st}/></g>`;
+  // rabo
+  const tx = cx - rx + 6, ty = cy - 4;
+  const rs = { curvo: [`M${tx} ${ty} q-14 -6 -12 -24`, 9, 5], fino: [`M${tx} ${ty} q-14 -2 -14 -18`, 6, 3], enrolado: [`M${tx} ${ty - 2} q-10 -12 -2 -18 q8 -2 6 8`, 9, 5], pluma: [`M${tx} ${ty} q-18 -2 -18 -24`, 13, 9], pompom: [`M${tx} ${ty} q-10 -4 -10 -18`, 5, 2.5], cotoco: [`M${tx} ${ty} q-5 -2 -6 -6`, 8, 4] }[R.rabo || 'curvo'];
+  let s = `<path class="pl-rabo" d="${rs[0]}" fill="none" stroke="${linha}" stroke-width="${rs[1]}" stroke-linecap="round"/><path class="pl-rabo" d="${rs[0]}" fill="none" stroke="${R.rabo === 'pluma' ? claro : c}" stroke-width="${rs[2]}" stroke-linecap="round"/>`;
+  if (R.rabo === 'pompom') s += `<circle class="pl-rabo" cx="${tx - 10}" cy="${ty - 19}" r="6" fill="${c}" ${st}/>`;
+  s += perna('p1', cx - rx * 0.62, fundo) + perna('p2', cx + rx * 0.62, fundo);
+  let corpo = PET_forma(cx, cy, rx, ry, R.pelo, c, st);
+  if (M.includes('sela')) corpo += `<path d="M${cx - rx * 0.8} ${cy - 2} q${rx * 0.8} -${ry * 1.5} ${rx * 1.5} 0 q-${rx * 0.7} -${ry * 0.6} -${rx * 1.5} 0z" fill="${K.escuro}"/>`;
+  corpo += `<ellipse cx="${cx + 6}" cy="${cy + ry * 0.45}" rx="${rx * 0.56}" ry="${ry * 0.4}" fill="${M.includes('peito') || M.includes('husky') || M.includes('colar') ? K.branco : claro}"/>`;
+  if (M.includes('pintas')) for (let i = 0; i < 8; i++) corpo += `<circle cx="${(cx - rx * 0.7 + sem() * rx * 1.4).toFixed(1)}" cy="${(cy - ry * 0.6 + sem() * ry).toFixed(1)}" r="${(1.6 + sem() * 2.4).toFixed(1)}" fill="#1c1817"/>`;
+  if (M.includes('colar')) corpo += `<path d="M${cx + rx * 0.7} ${cy - ry * 0.9} q8 ${ry} 2 ${ry * 1.8} l-8 -2 q4 -${ry * 0.8} -2 -${ry * 1.6}z" fill="${K.branco}"/>`;
+  s += `<g class="pl-corpo">${corpo}</g>` + perna('p3', cx - rx * 0.37, c) + perna('p4', cx + rx * 0.87, c);
+  // cabeça (coordenadas relativas ao centro dela)
+  const f = { medio: [16, 7, 10, 8, 24, 3, 3.6], longo: [19, 8, 13, 7, 30, 4, 3.4], curto: [13, 6, 7, 6, 19, 3, 3], chato: [12, 5, 6, 7, 16, 2, 3.4], largo: [16, 8, 11, 10, 25, 3, 4] }[R.focinho || 'medio'];
+  const corFoc = M.includes('mascara') || M.includes('focinhoEscuro') ? K.escuro : M.includes('husky') || M.includes('listraBranca') ? K.branco : claro;
+  const ore = {
+    caida: `<path class="pl-orelha" d="M-10 -14 q-10 2 -9 20 q2 6 8 2 q2 -10 4 -18z" fill="${fundo}" ${st}/>`,
+    semi: `<path class="pl-orelha" d="M-12 -10 l4 -20 l12 12z" fill="${c}" ${st}/>`,
+    empe: `<path class="pl-orelha" d="M-12 -10 l2 -24 l14 16z" fill="${c}" ${st}/>`,
+    pequena: `<path class="pl-orelha" d="M-8 -12 l2 -14 l10 10z" fill="${c}" ${st}/>`,
+    rosa: `<path class="pl-orelha" d="M-12 -10 q-6 -10 4 -12 q6 4 4 10z" fill="${fundo}" ${st}/>`,
+    longa: `<path class="pl-orelha" d="M-10 -12 q-12 4 -10 32 q4 6 10 0 q2 -18 4 -30z" fill="${fundo}" ${st}/>`,
+    pompom: `<path class="pl-orelha" d="${PET_fofo(-12, 6, 7, 15, 10, 1.6)}" fill="${c}" ${st}/>`,
+    grande: `<path class="pl-orelha" d="M-12 -8 l-6 -28 l20 18z" fill="${c}" ${st}/>`,
+    botao: `<path class="pl-orelha" d="M-10 -14 q-8 0 -6 10 l10 -4z" fill="${K.escuro}" ${st}/>`,
+    morcego: `<path class="pl-orelha" d="M-10 -10 q-8 -24 6 -28 q8 8 4 26z" fill="${c}" ${st}/>`,
+  }[R.orelha || 'caida'];
+  let cab = PET_forma(0, 0, hr, hr, R.pelo === 'desgrenhado' ? 'desgrenhado' : R.pelo === 'fofo' || R.pelo === 'longo' ? 'fofo' : '', c, st);
+  if (R.pelo === 'pompom') cab += `<path d="${PET_fofo(-2, -16, 12, 8, 10, 1.4)}" fill="${c}" ${st}/>`;
+  if (R.pelo === 'desgrenhado') cab += `<path d="M-10 -14 l2 -9 l4 6 l3 -9 l3 8 l4 -5" fill="none" stroke="${linha}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  if (M.includes('husky')) cab += `<path d="M2 -2 q8 -6 14 2 q4 10 -6 16 q-10 2 -12 -8z" fill="${K.branco}"/>`;
+  if (M.includes('manchaCab')) cab += `<ellipse cx="6" cy="-4" rx="8" ry="9" fill="${petMix(c, '#7a4b33', 0.75)}"/>`;
+  if (M.includes('pintas')) cab += `<circle cx="-6" cy="-8" r="2.4" fill="#1c1817"/><circle cx="4" cy="-12" r="1.8" fill="#1c1817"/>`;
+  cab += `<ellipse cx="${f[0]}" cy="${f[1]}" rx="${f[2]}" ry="${f[3]}" fill="${corFoc}" ${st}/><ellipse cx="${f[4]}" cy="${f[5]}" rx="${f[6]}" ry="${f[6] * 0.82}" fill="${linha}"/>`;
+  cab += `<path d="${'M' + (f[0] - 1) + ' ' + (f[1] + f[3] - 2)} q4 3 8 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/><path class="pet-lingua" d="M${f[0]} ${f[1] + f[3] - 1} q2 7 5 0" fill="${rosa}" stroke="${linha}" stroke-width="1.2"/>`;
+  const og = R.olhoG || 1;
+  cab += `<g class="pet-olhos"><ellipse cx="6" cy="-4" rx="${3.9 * og}" ry="${4.6 * og}" fill="${K.olho}"/>${R.olho ? `<circle cx="6.5" cy="-4" r="${1.8 * og}" fill="#16120f"/>` : ''}<circle cx="7.3" cy="-5.6" r="${1.5 * og}" fill="${R.olho ? '#fff' : P.brilho}"/></g><ellipse cx="6" cy="7" rx="4.5" ry="2.6" fill="${rosa}" opacity=".55"/>`;
+  if (M.includes('laco')) cab += `<path d="M-2 -18 l-7 -5 v10z M-2 -18 l7 -5 v10z" fill="#f28aa0" stroke="${linha}" stroke-width="1.3"/>`;
+  s += `<g class="pl-cabeca"><g style="transform-box:view-box;transform-origin:0 0" transform="translate(${hx.toFixed(1)} ${hy.toFixed(1)})">${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' || R.orelha === 'botao' || R.orelha === 'rosa' ? cab + ore : ore + cab}</g></g>`;
+  const tam = R.tam || 1, tf = tam !== 1 ? ` style="transform-box:view-box;transform-origin:0 0" transform="translate(70 100) scale(${tam}) translate(-70 -100)"` : '';
+  return `<svg class="pet-svg pl" viewBox="0 0 140 110" aria-hidden="true" data-tipo="cachorro" data-raca="${raca}"><g class="pl-tudo"><g${tf}>${s}</g></g></svg>`;
+}
+
 // ---------- De perfil (andando), virado para a direita. viewBox 140×110, patas no y≈100 ----------
 // Pernas: p1 = traseira de trás, p2 = dianteira de trás, p3 = traseira da frente, p4 = dianteira da frente.
-export function petLado(tipo, cor) {
+export function petLado(tipo, cor, raca) {
+  if (tipo === 'cachorro' && raca && raca !== 'classico') return petCaoLado(cor, raca);
   const P = petPaleta(tipo, cor), { c, claro, fundo, linha, olho, brilho, rosa } = P;
   const st = `stroke="${linha}" stroke-width="2" stroke-linejoin="round"`;
   const pata = P.frajola ? claro : c;
@@ -399,6 +558,18 @@ export const PET_GESTOS = {
     ['cisca', 1400, 1], ['giracab', 1200], ['umaperna', 2200], ['bica', 1000], ['dancinha', 1800, 0, 'trinado']],
 };
 
+// ---------- Animações por situação: [nome, ms, de lado, humores, bichos/raças, eventos, som] ----------
+// Humores: F feliz, A animado, S sonolento, M faminto, E entediado, C carente, G gordinho, U curioso, X assustado, K calmo, T focado.
+export const PET_ANIMS = [["pulinhosFelizes", 1200, 0, "FA", "*", "cafune,petisco,oi", ""], ["rodopioAlegre", 1100, 0, "A", "*", "comando,brincar", ""], ["requebra", 1600, 0, "FA", "*", "danca", ""], ["pulaAlto", 900, 0, "A", "*", "petisco,brincar", ""], ["balancaFeliz", 1600, 0, "F", "*", "", ""], ["dancinhaRobo", 2000, 0, "FA", "*", "danca", ""], ["sorrisao", 1300, 0, "F", "*", "cafune", ""], ["peitoEstufado", 1400, 0, "FA", "*", "comando", ""], ["pulaGira", 1200, 0, "A", "*", "comando,danca", ""], ["corridaNoLugar", 1200, 0, "A", "*", "oi", ""], ["saltoEstrela", 1000, 0, "A", "*", "petisco", ""], ["festaLonga", 2400, 0, "A", "*", "oi", ""], ["vibra", 900, 0, "A", "*", "petisco", ""], ["agradece", 1400, 0, "F", "*", "petisco,comida", ""], ["olhaEncanta", 1600, 0, "FU", "*", "cafune", ""], ["boceja2", 1800, 0, "S", "*", "", ""], ["cabeceia", 2600, 0, "S", "*", "", ""], ["espreguicaLongo", 2200, 0, "S", "*", "acorda", ""], ["esfregaOlho", 1600, 0, "S", "*", "acorda", ""], ["derrete", 2600, 0, "SG", "*", "", ""], ["quaseDorme", 3000, 0, "S", "*", "", ""], ["balancaSono", 2400, 0, "S", "*", "", ""], ["suspiroSono", 2000, 0, "SK", "*", "", ""], ["enrola", 2800, 0, "S", "g,c,o", "frio", ""], ["lambeBeico", 1400, 0, "M", "c", "comida", ""], ["olhaPote", 1600, 0, "M", "*", "", ""], ["barrigaRonca", 1300, 0, "M", "*", "", ""], ["pedeComida", 1800, 0, "M", "*", "pedindo", ""], ["bateTigela", 1200, 0, "M", "*", "", ""], ["fungaComida", 1200, 0, "M", "*", "comida", ""], ["tristeFome", 2000, 0, "M", "*", "", ""], ["suspiroTedio", 2000, 0, "E", "*", "", ""], ["deitaTedio", 2800, 0, "E", "*", "", ""], ["olhaTeto", 1800, 0, "E", "*", "", ""], ["rolaTedio", 2400, 0, "E", "g,c", "tedio", ""], ["batePata", 1600, 0, "E", "*", "", ""], ["caudaLenta", 2400, 0, "E", "g,c,v", "", ""], ["viraDeCostas", 1800, 0, "E", "*", "", ""], ["pedeCarinho", 1800, 0, "C", "*", "pedindo", ""], ["olharPidao", 2000, 0, "C", "*", "pedindo", ""], ["encostaCabeca", 1600, 0, "C", "*", "cafune", ""], ["chamaAtencao", 1400, 0, "C", "*", "oi", ""], ["chorinho", 1600, 0, "C", "c,v", "pedindo", "choro"], ["barrigaBalanca", 1600, 0, "G", "*", "", ""], ["cansaGordo", 2200, 0, "G", "*", "", ""], ["coçaBarriga", 1600, 0, "G", "*", "", ""], ["puloGordo", 1200, 0, "G", "*", "comando", ""], ["sentaPesado", 1800, 0, "G", "*", "comando", ""], ["inclinaD", 1400, 0, "U", "*", "chamado", ""], ["olhaLados", 1800, 0, "U", "*", "digitar", ""], ["orelhaAtenta", 1200, 0, "U", "*", "chamado", ""], ["espiaCurioso", 1600, 0, "U", "*", "digitar", ""], ["fareja2", 1400, 0, "U", "*", "", ""], ["cutucaAr", 1400, 0, "U", "*", "digitar", ""], ["susto2", 800, 0, "X", "*", "susto,rolagem", ""], ["treme2", 1400, 0, "X", "*", "susto", ""], ["encolhe", 1600, 0, "X", "*", "susto", ""], ["pulaTras", 900, 0, "X", "*", "susto", ""], ["olhaTras", 1200, 0, "X", "*", "rolagem", ""], ["respiraFundo", 2200, 0, "K", "*", "", ""], ["piscaDupla", 900, 0, "K*", "*", "", ""], ["olhaVolta", 1800, 0, "K", "*", "", ""], ["sentaCalmo", 2400, 0, "K", "*", "", ""], ["observaTrabalho", 2400, 0, "T", "*", "cronometro", ""], ["torceTrabalho", 1600, 0, "T", "*", "cronometro", ""], ["sentaJunto", 2600, 0, "T", "*", "cronometro", ""], ["cochiloTrabalho", 3000, 0, "T", "*", "", ""], ["gatoAmassaLento", 2800, 0, "FKC", "g", "cafune", "ronrona"], ["gatoPiscaAmor", 1800, 0, "FC", "g", "cafune", ""], ["gatoCabecada", 1400, 0, "C", "g", "cafune", "mrrp"], ["gatoPescoco", 1600, 0, "F", "g", "cafune", "ronrona"], ["gatoRaboPergunta", 1600, 0, "FU", "g", "oi", "mrrp"], ["gatoBufa", 1100, 0, "X", "g", "susto,barriga", "chiado"], ["gatoTapaBarriga", 900, 0, "EKX", "g", "barriga", ""], ["gatoIgnora", 1800, 0, "EK", "g", "recusa", ""], ["gatoLambePata", 2000, 0, "K", "g", "recusa", ""], ["gatoCacaRabo", 2000, 0, "A", "g", "brincar", ""], ["gatoMiadoPidao", 1400, 0, "MC", "g", "pedindo", "miaulongo"], ["gatoAgacha", 1500, 0, "AU", "g", "brincar", ""], ["gatoEspreguicaArco", 1800, 0, "S", "g", "acorda", ""], ["gatoTrinado", 1000, 0, "U", "g", "chamado", "mrrp"], ["gatoSolaPata", 1400, 0, "C", "g", "pedindo", "mew"], ["gatoOrelhaAviao", 1400, 0, "X", "g", "rabo", ""], ["gatoRolaPoeira", 2400, 0, "F", "g", "", ""], ["gatoSentaElegante", 2200, 0, "K", "g", "comando", ""], ["gatoDormeBola", 3000, 0, "S", "g", "", "ronrona"], ["gatoCacaLuz", 1300, 0, "A", "g", "brincar", ""], ["gatoPiscaLento2", 1800, 0, "K", "g", "cafune", ""], ["gatoBocejoDente", 1600, 0, "S", "g", "", ""], ["gatoTocaAqui", 1100, 0, "FA", "g", "cmd-toca", ""], ["gatoGira", 1100, 0, "FA", "g", "cmd-gira", "mrrp"], ["gatoSentaCmd", 1800, 0, "*", "g", "cmd-senta", ""], ["gatoDeitaCmd", 2400, 0, "*", "g", "cmd-deita", ""], ["gatoFalaCmd", 1100, 0, "*", "g", "cmd-fala", "voz"], ["gatoPulaCmd", 1000, 0, "*", "g", "cmd-pula", ""], ["gatoRolaCmd", 1600, 0, "*", "g", "cmd-rola", ""], ["gatoDancaCmd", 2000, 0, "*", "g", "cmd-danca", ""], ["caoAbanaTudo", 1600, 0, "FA", "c", "oi,cafune,petisco", ""], ["caoLatidoFeliz", 1000, 0, "A", "c", "oi,brincar", "auau"], ["caoBarrigaPraCima", 2800, 0, "FC", "c", "barriga", ""], ["caoPerna", 1600, 0, "F", "c", "barriga", ""], ["caoCabecaInclinada", 1400, 0, "U", "c", "chamado,digitar", ""], ["caoUivoTriste", 2400, 0, "EC", "c", "", "uivo"], ["caoDaPata", 1300, 0, "*", "c", "cmd-pata", ""], ["caoSentaCmd", 1800, 0, "*", "c", "cmd-senta", ""], ["caoDeitaCmd", 2400, 0, "*", "c", "cmd-deita", ""], ["caoRolaCmd", 1600, 0, "*", "c", "cmd-rola", ""], ["caoFingeMorto", 3000, 0, "*", "c", "cmd-morto", ""], ["caoGiraCmd", 1100, 0, "*", "c", "cmd-gira", ""], ["caoPulaCmd", 1000, 0, "*", "c", "cmd-pula", ""], ["caoFalaCmd", 900, 0, "*", "c", "cmd-fala", "au"], ["caoTocaAqui", 1100, 0, "*", "c", "cmd-toca", ""], ["caoDancaCmd", 2000, 0, "*", "c", "cmd-danca", ""], ["caoPidao", 1800, 0, "MC", "c", "pedindo", "choro"], ["caoLambeTela", 1400, 0, "FC", "c", "cafune", ""], ["caoSacodeOrelha", 900, 0, "K", "c", "", ""], ["caoPersegueRabo", 2200, 0, "AE", "c", "brincar,tedio", ""], ["caoEscondeFocinho", 1800, 0, "X", "c", "susto", ""], ["caoRosna", 1000, 0, "X", "c", "rabo", ""], ["caoArfando", 2000, 0, "AG", "c", "", ""], ["caoRaboBaixo", 2000, 0, "EX", "c", "recusa", ""], ["caoCavaChao", 2000, 1, "EU", "c", "", ""], ["caoEspirraFeliz", 1000, 0, "F", "c", "cafune", ""], ["caoBrincaArco", 1400, 0, "A", "c", "brincar", "auau"], ["caoOlharCulpado", 2000, 0, "X", "c", "recusa", ""], ["pugRonco", 1600, 0, "SKG", "pug,bulldog", "", "ronco"], ["pugLinguinha", 1800, 0, "F", "pug,bulldog,shihtzu", "cafune", ""], ["huskyConversa", 1800, 0, "AFC", "husky", "oi,chamado", "uivo"], ["huskyDrama", 2600, 0, "EC", "husky", "recusa", "uivo"], ["salsichaTroteMini", 1200, 0, "A", "salsicha,chihuahua", "oi", "yip"], ["salsichaEsticada", 2200, 0, "S", "salsicha", "acorda", ""], ["chihuahuaTreme", 1400, 0, "XK", "chihuahua", "susto,frio", "yip"], ["chihuahuaLatido", 800, 0, "AX", "chihuahua", "oi,susto", "yip"], ["pitbullSorriso", 1600, 0, "F", "pitbull", "cafune,oi", ""], ["pitbullForca", 1400, 0, "A", "pitbull", "comando", ""], ["caramelaSabida", 1600, 0, "KU", "caramelo", "chamado", ""], ["caramelaCorre", 1300, 0, "A", "caramelo,fiapo", "oi", "auau"], ["fiapoDespenteia", 1000, 0, "FA", "fiapo,lulu,poodle", "cafune", ""], ["fiapoOlhaTorto", 1600, 0, "U", "fiapo", "chamado", ""], ["poodlePose", 1800, 0, "FK", "poodle,shihtzu", "comando", ""], ["goldenAbraco", 2000, 0, "FC", "golden,labrador", "abraco", ""], ["labradorAgua", 1100, 0, "A", "labrador,golden", "brincar", ""], ["dalmataPulo", 1000, 0, "A", "dalmata", "brincar", ""], ["pastorAlerta", 1600, 0, "UX", "pastor,husky", "susto,chamado", "au"], ["borderAgachado", 1600, 0, "AU", "border", "brincar", ""], ["beagleFaro", 1800, 1, "U", "beagle", "comida", "funga"], ["beagleUivo", 1800, 0, "EC", "beagle", "oi", "uivo"], ["lulubola", 1200, 0, "A", "lulu,bulldog", "danca", "yip"], ["bulldogDerrete", 2600, 0, "SG", "bulldog", "frio", "ronco"], ["coelhoBinkyDuplo", 1600, 0, "A", "o", "brincar,oi", ""], ["coelhoNarizRapido", 1200, 0, "U", "o", "chamado", "funga"], ["coelhoOrelhaUma", 1600, 0, "UK", "o", "", ""], ["coelhoLavaOrelha", 2200, 0, "K", "o", "", ""], ["coelhoBateZanga", 800, 0, "XE", "o", "rabo,recusa", "bate"], ["coelhoDeitaPao", 2800, 0, "SK", "o", "", ""], ["coelhoFlopFeliz", 2600, 0, "FS", "o", "cafune", ""], ["coelhoEmPeAtento", 1800, 0, "UX", "o", "susto,chamado", ""], ["coelhoMastigaFeno", 2000, 0, "MK", "o", "comida", ""], ["coelhoCirculos", 1400, 0, "A", "o", "oi,danca", ""], ["coelhoGiroBinky", 1100, 0, "A", "o", "comando", ""], ["coelhoSentaCmd", 1600, 0, "*", "o", "cmd-senta", ""], ["coelhoPulaCmd", 1000, 0, "*", "o", "cmd-pula", ""], ["coelhoGiraCmd", 1100, 0, "*", "o", "cmd-gira", ""], ["coelhoFalaCmd", 900, 0, "*", "o", "cmd-fala", "guincho"], ["coelhoDeitaCmd", 2400, 0, "*", "o", "cmd-deita", ""], ["coelhoTocaCmd", 1100, 0, "*", "o", "cmd-toca", ""], ["coelhoDancaCmd", 2000, 0, "*", "o", "cmd-danca", ""], ["coelhoOrelhaTreme", 1200, 0, "X", "o", "susto", ""], ["coelhoCarinhoTesta", 2000, 0, "FC", "o", "cafune", ""], ["coelhoEmburra", 1800, 0, "E", "o", "recusa,barriga", "bate"], ["cavaloCrinaVento", 1600, 0, "AF", "v", "oi", ""], ["cavaloBufaFeliz", 1000, 0, "FK", "v", "cafune", "bufa"], ["cavaloPataChao", 1600, 1, "ME", "v", "pedindo", ""], ["cavaloRelinchoAlto", 1600, 0, "A", "v", "oi,brincar", "relincho"], ["cavaloCochiloEmPe", 3000, 1, "SK", "v", "", ""], ["cavaloRolaGrama", 2600, 0, "F", "v", "", "ronco"], ["cavaloOrelhaTras", 1400, 0, "XE", "v", "rabo,recusa", "bufa"], ["cavaloLabio", 1400, 0, "U", "v", "chamado", ""], ["cavaloCoiceAr", 1000, 1, "AX", "v", "brincar,susto", "relincho"], ["cavaloEncosta", 1800, 0, "C", "v", "cafune,pedindo", "ronco"], ["cavaloPastaFeliz", 2600, 1, "MK", "v", "comida", ""], ["cavaloTroteNoLugar", 1600, 0, "A", "v", "danca", ""], ["cavaloSentaCmd", 1800, 0, "*", "v", "cmd-senta", ""], ["cavaloEmpinaCmd", 1400, 0, "*", "v", "cmd-pula", "relincho"], ["cavaloReverencia", 1800, 0, "*", "v", "cmd-toca,cmd-deita", ""], ["cavaloGiraCmd", 1100, 0, "*", "v", "cmd-gira", ""], ["cavaloFalaCmd", 1500, 0, "*", "v", "cmd-fala", "relincho"], ["cavaloDancaCmd", 2000, 0, "*", "v", "cmd-danca", ""], ["cavaloRolaCmd", 2000, 0, "*", "v", "cmd-rola", ""], ["passaroCantoLongo", 2400, 0, "FA", "p", "oi,cafune", "canto"], ["passaroEstufaFrio", 2400, 0, "SX", "p", "frio", ""], ["passaroBalancaCabeca", 1200, 0, "AU", "p", "chamado", "piu"], ["passaroAbanaAsas", 1200, 0, "AF", "p", "brincar,petisco", "trinado"], ["passaroAlisaAsa", 2000, 0, "K", "p", "", ""], ["passaroGiraCab", 1400, 0, "U", "p", "digitar", ""], ["passaroPulinhos", 1200, 0, "A", "p", "oi", "piu"], ["passaroBicaTela", 1000, 0, "CU", "p", "pedindo", ""], ["passaroDormeUmaPerna", 3000, 0, "S", "p", "", ""], ["passaroAsasAbertas", 1600, 0, "FA", "p", "comando", ""], ["passaroSusto", 900, 0, "X", "p", "susto", "piu"], ["passaroBanhoAr", 1600, 0, "F", "p", "", "agua"], ["passaroCiscaChao", 1600, 1, "MU", "p", "comida", ""], ["passaroFalaCmd", 1400, 0, "*", "p", "cmd-fala", "canto"], ["passaroGiraCmd", 1100, 0, "*", "p", "cmd-gira", ""], ["passaroPulaCmd", 900, 0, "*", "p", "cmd-pula", "piu"], ["passaroDancaCmd", 2000, 0, "*", "p", "cmd-danca", "trinado"], ["passaroSentaCmd", 1800, 0, "*", "p", "cmd-senta,cmd-deita", ""], ["passaroTocaCmd", 1100, 0, "*", "p", "cmd-toca", "piu"], ["cafuneOlhosFechados", 1600, 0, "*", "*", "cafune", ""], ["cafuneEmpurra", 1400, 0, "*", "*", "cafune", ""], ["barrigaRiso", 1200, 0, "FA", "*", "barriga", ""], ["barrigaNao", 1100, 0, "EKX", "*", "barriga", ""], ["raboOlha", 1200, 0, "*", "*", "rabo", ""], ["raboGira", 1200, 0, "*", "*", "rabo", ""], ["abracoAperta", 1800, 0, "*", "*", "abraco", ""], ["abracoDerrete", 2200, 0, "FC", "*", "abraco", ""], ["acordaPulo", 900, 0, "*", "*", "acorda", ""], ["acordaEspreguica", 1800, 0, "*", "*", "acorda", ""], ["oiAceno", 1300, 0, "*", "*", "oi", "voz"], ["tchauAceno", 1300, 0, "*", "*", "tchau", ""], ["cronometroAtento", 1400, 0, "*", "*", "cronometro", ""], ["cronometroComemora", 1400, 0, "*", "*", "cronometroFim", "voz"], ["digitandoOlha", 1600, 0, "*", "*", "digitar", ""], ["rolagemOlha", 1000, 0, "*", "*", "rolagem", ""], ["petiscoPega", 900, 0, "*", "*", "petisco", ""], ["comidaFeliz", 1200, 0, "*", "*", "comida", ""], ["recusaNega", 1100, 0, "*", "*", "recusa", ""], ["recusaVira", 1400, 0, "*", "*", "recusa", ""], ["chamadoOrelhas", 1100, 0, "*", "*", "chamado", ""], ["pedeOlhar", 1600, 0, "*", "*", "pedindo", ""], ["sustoPulo", 800, 0, "*", "*", "susto", ""], ["pousoAtordoado", 1400, 0, "*", "*", "pouso", ""], ["pousoSacode", 900, 0, "*", "*", "pouso", ""], ["frioTreme", 1600, 0, "*", "*", "frio", ""], ["danca1", 2000, 0, "*", "*", "danca", ""], ["danca2", 2000, 0, "*", "*", "danca", ""], ["danca3", 2000, 0, "*", "*", "danca", ""], ["brincarBote", 900, 0, "*", "*", "brincar", ""], ["brincarRodopio", 1100, 0, "*", "*", "brincar", ""], ["tedioOlha", 1800, 0, "*", "*", "tedio", ""]];
+export const PET_HUMORES = { feliz: 'F', animado: 'A', sonolento: 'S', faminto: 'M', entediado: 'E', carente: 'C', gordinho: 'G', curioso: 'U', assustado: 'X', calmo: 'K', focado: 'T' };
+export const PET_HUMOR_NOME = { feliz: 'Feliz', animado: 'Animado', sonolento: 'Com sono', faminto: 'Com fome', entediado: 'Entediado', carente: 'Carente', gordinho: 'Gordinho e preguiçoso', curioso: 'Curioso', assustado: 'Assustado', calmo: 'Tranquilo', focado: 'Fazendo companhia' };
+const PET_LETRA = { gato: 'g', cachorro: 'c', coelho: 'o', cavalo: 'v', passaro: 'p' };
+export const PET_COMANDOS = [['senta', 'Senta'], ['deita', 'Deita'], ['pata', 'Dá a pata'], ['rola', 'Rola'], ['gira', 'Gira'], ['pula', 'Pula'], ['fala', 'Fala'], ['toca', 'Toca aqui'], ['danca', 'Dança'], ['morto', 'Finge de morto']];
+export function petComandosDe(tipo, raca) {
+  const l = PET_LETRA[tipo];
+  return PET_COMANDOS.filter(([k]) => PET_ANIMS.some((a) => a[5].split(',').includes('cmd-' + k) && (a[4] === '*' || a[4].split(',').includes(l) || (raca && a[4].split(',').includes(raca)))));
+}
+
 // ---------- Mundo do bichinho: passeios, comida, móveis, brinquedos e brincadeiras ----------
 export function createPetWorld({ el, chao, salvar, aviso }) {
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
@@ -408,6 +579,50 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   let plats = [], empurro = new Map(), salvarBrinq = 0, itensFr = new Map(), pulosTramp = 0, ultimaAcao = performance.now(), vAnt = 0, incl = 0, naRede = null, gordoAte = 0;
   const frenteEl = document.createElement('div'); frenteEl.className = 'pet-chao pet-chao-frente'; frenteEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(frenteEl);
   const ocioso = () => agora() - ultimaAcao > 20000;
+  // Humor: energia e alegria mudam com o que acontece; o humor escolhe posturas e animações.
+  let energia = 75, alegria = 62, ultimaInteracao = agora(), sustoAte = 0, curiosoAte = 0, focado = false, humorAtual = 'calmo', humorTick = 0, digitouEm = 0, animAte = 0;
+  try { const h = JSON.parse(localStorage.getItem('pet-humor') || 'null'); if (h) { const min = (Date.now() - h.t) / 60000; energia = Math.min(100, h.e + min * 0.8); alegria = Math.max(30, h.a - min * 0.3); } } catch {}
+  const noite = () => { const h = new Date().getHours(); return h >= 22 || h < 6; };
+  function humor() {
+    const semMexer = agora() - ultimaInteracao;
+    if (agora() < sustoAte) return 'assustado';
+    if (agora() < curiosoAte) return 'curioso';
+    if (barriga() < 25) return 'faminto';
+    if (energia < 22 || (noite() && energia < 60)) return 'sonolento';
+    if (focado) return 'focado';
+    if (alegria > 78 && energia > 50) return 'animado';
+    if (gordura() > 0.6) return 'gordinho';
+    if (semMexer > 150000 && alegria < 50) return 'carente';
+    if (semMexer > 60000 && alegria < 62) return 'entediado';
+    if (alegria > 55) return 'feliz';
+    return 'calmo';
+  }
+  const mais = (k, n) => { if (k === 'a') alegria = Math.max(0, Math.min(100, alegria + n)); else energia = Math.max(0, Math.min(100, energia + n)); };
+  // Escolhe uma animação da tabela que combine com o bicho, a raça, o humor e o que aconteceu.
+  function animar(evento, { som = true } = {}) {
+    if (!ativo || segurado || caindo || reduzir.matches) return 0;
+    const l = PET_LETRA[cfg.tipo], raca = cfg.tipo === 'cachorro' ? cfg.raca || 'classico' : '', H = PET_HUMORES[humorAtual] || 'K';
+    const cand = [];
+    for (const a of PET_ANIMS) {
+      const esp = a[4].split(','), daRaca = raca && esp.includes(raca);
+      if (!(a[4] === '*' || esp.includes(l) || daRaca)) continue;
+      const evs = a[5] ? a[5].split(',') : [];
+      if (evento ? !evs.includes(evento) : evs.some((e) => e.startsWith('cmd-'))) continue;
+      const casa = a[3].includes('*') || a[3].includes(H);
+      if (!evento && !casa) continue;
+      cand.push([a, (casa ? 3 : 1) * (daRaca ? 4 : esp.includes(l) ? 2 : 1)]);
+    }
+    if (!cand.length) return 0;
+    let r = Math.random() * cand.reduce((t, c) => t + c[1], 0), esc = cand[0][0];
+    for (const [a, p] of cand) if ((r -= p) < 0) { esc = a; break; }
+    const [nome, ms, lado, , , , sm] = esc;
+    delete el.dataset.gesto; el.dataset.anim = nome; el.classList.toggle('gesto-lado', !!lado); clearTimeout(animar.t);
+    animAte = agora() + ms;
+    animar.t = setTimeout(() => { if (el.dataset.anim === nome) { delete el.dataset.anim; el.classList.remove('gesto-lado'); } }, ms);
+    if (som && sm && cfg.som) { if (sm === 'voz') petSom(cfg.tipo); else if ((PET_VOZES[cfg.tipo] || []).includes(sm) || ['uivo', 'chiado', 'relincho', 'canto', 'trinado', 'bufa', 'funga', 'bate', 'choro', 'miaulongo', 'mrrp', 'mew', 'yip', 'auau', 'au', 'ronco', 'guincho', 'piu'].includes(sm)) petSom(cfg.tipo, sm); else petSomExtra(sm); }
+    return ms;
+  }
+  function animarParado(evento, extra = 0) { alvo = null; v = 0; const ms = animar(evento); if (ms) setModo('parado', ms + 300 + extra); return ms; }
   const gordura = () => Math.max(0, Math.min(1, (cfg.peso || 0) - ((Date.now() - (cfg.pesoEm || Date.now())) / 3600000) * 0.03));
   const G = 2000;
   let olhar = null, gestoAte = 0, esfrega = { d: 0, t: 0, ate: 0 }, ultimoToque = 0, falaAte = 0;
@@ -578,9 +793,9 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
 
   // ----- desenho -----
   function desenhar() {
-    const k = cfg.tipo + cfg.cor;
+    const k = cfg.tipo + cfg.cor + (cfg.raca || '');
     if (k === chaveDesenho) return;
-    chaveDesenho = k; $f.innerHTML = petSVG(cfg.tipo, cfg.cor); $l.innerHTML = petLado(cfg.tipo, cfg.cor);
+    chaveDesenho = k; $f.innerHTML = petSVG(cfg.tipo, cfg.cor, cfg.raca); $l.innerHTML = petLado(cfg.tipo, cfg.cor, cfg.raca); el.dataset.raca = cfg.tipo === 'cachorro' ? cfg.raca || 'classico' : '';
     el.dataset.tipo = cfg.tipo;
   }
   function aplicar() {
@@ -662,6 +877,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   // Quando ninguém mexe no site por um tempo, ele fica mais ativo: visita móveis, brinca, corre.
   function escolher() {
     if (reduzir.matches) return parar(8000);
+    const sorteia = (l) => l[Math.floor(Math.random() * l.length)];
     const oc = ocioso(), itens = (cfg.itens || []).filter((i) => PET_ITENS[i.k] && itensEl.get(i.id));
     const moveis = itens.filter((i) => PET_ITENS[i.k].grupo === 'movel'), brinq = itens.filter((i) => PET_ITENS[i.k].grupo === 'brinquedo');
     if (barriga() < 25 && Math.random() < 0.25) { balao('fome'); if (cfg.som) petSom(cfg.tipo); return parar(3500); }
@@ -673,11 +889,15 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       ['zoomies', cfg.andar && oc && !voa() && gordura() < 0.7 ? 0.8 : 0],
       ['cochilo', oc ? 1 : 0.6],
       ['parado', 1.5],
+      ['pedir', humorAtual === 'carente' || humorAtual === 'entediado' ? 2.5 : 0],
     ];
+    // o humor puxa o comportamento
+    const peso = { sonolento: { cochilo: 5, zoomies: 0, passear: 0.5 }, animado: { zoomies: 3, brinquedo: 2.5, passear: 1.5 }, gordinho: { zoomies: 0, cochilo: 2, passear: 0.6 }, focado: { zoomies: 0, passear: 0.4, movel: 0.5, gesto: 1.3 }, entediado: { brinquedo: 2, gesto: 1.3 }, faminto: { gesto: 1.5 } }[humorAtual] || {};
+    for (const o of ops) if (peso[o[0]] != null) o[1] *= peso[o[0]];
     let r = Math.random() * ops.reduce((a, o) => a + o[1], 0), op = 'parado';
     for (const [k, p] of ops) { if ((r -= p) < 0) { op = k; break; } }
-    const sorteia = (l) => l[Math.floor(Math.random() * l.length)];
-    if (op === 'gesto') return gestoAleatorio();
+    if (op === 'gesto') { if (Math.random() < 0.7 && animarParado(null)) return; return gestoAleatorio(); }
+    if (op === 'pedir') { if (mouse && agora() - mouse.t < 30000) return irPara(mouse.x - W() / 2, 0, { aoChegar: () => { dir = mouse && mouse.x >= centro() ? 1 : -1; animarParado('pedindo', 1500); balao(null, sorteia(['Carinho?', 'Brinca comigo?', 'Oi! Tô aqui!', '♥']), 2600); } }); return animarParado('pedindo'); }
     if (op === 'movel') return visitar(sorteia(moveis));
     if (op === 'brinquedo') return visitar(sorteia(brinq));
     if (op === 'zoomies') return zoomies(3 + Math.floor(Math.random() * 3));
@@ -770,10 +990,18 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       if (y > teto) { y = teto; vy = -Math.abs(vy) * 0.4; }
       if (Math.abs(vx) > 20) dir = vx > 0 ? 1 : -1;
       const g = chaoEm(centro());
-      if (vy <= 0 && y <= g) { y = g; caindo = false; v = 0; vx = 0; vy = 0; pousar(true); parar(1400); }
+      if (vy <= 0 && y <= g) { y = g; caindo = false; v = 0; vx = 0; vy = 0; pousar(true); parar(1400); sustoAte = agora() + 2500; setTimeout(() => animarParado('pouso'), 450); }
       aplicar(); return;
     }
     if (!voa()) brinquedos(dt);
+    // energia gasta correndo e volta dormindo; alegria cai devagar
+    mais('e', dt * (modo === 'dormindo' ? 1.4 : modo === 'correndo' ? -0.7 : modo === 'andando' || modo === 'voando' ? -0.15 : modo === 'pulando' ? -0.9 : -0.02));
+    mais('a', -dt * 0.025);
+    if (agora() > humorTick) {
+      humorTick = agora() + 1000; const h = humor();
+      if (h !== humorAtual) { humorAtual = h; el.dataset.humor = h; }
+      if (Math.random() < 0.1) try { localStorage.setItem('pet-humor', JSON.stringify({ e: Math.round(energia), a: Math.round(alegria), t: Date.now() })); } catch {}
+    }
     if (!voa()) { // agacha para passar dentro do túnel
       let dentro = false; const c = centro();
       for (const it of cfg.itens || []) { if (it.k !== 'tunel') continue; const e = itensEl.get(it.id); if (!e) continue; const l = parseFloat(e.style.left) || 0; if (c > l + 8 && c < l + e.offsetWidth - 8 && y < 4) dentro = true; }
@@ -785,8 +1013,8 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     // inclina o corpo ao acelerar e frear
     const acel = (v - vAnt) / Math.max(dt, 0.001); vAnt = v; incl += ((Math.max(-9, Math.min(9, -acel / 90)) * (alvo ? 1 : 0)) - incl) * Math.min(1, dt * 8);
     if (jogo) jogo.passo(dt, t);
-    if (!alvo && modo === 'parado' && !el.dataset.gesto && agora() > gestoAte && !reduzir.matches && Math.random() < dt * 0.35) {
-      gestoAte = agora() + 3500; const l = [...PET_GESTOS.comum.slice(0, 8), ...(PET_GESTOS[cfg.tipo] || []).filter((g) => !g[2] && !g[3])]; const [g, ms] = l[Math.floor(Math.random() * l.length)]; gesto(g, ms);
+    if (!alvo && modo === 'parado' && !el.dataset.gesto && !el.dataset.anim && agora() > gestoAte && !reduzir.matches && Math.random() < dt * 0.35) {
+      gestoAte = agora() + 3500; if (Math.random() < 0.65 && animar(null, { som: Math.random() < 0.3 })) {} else { const l = [...PET_GESTOS.comum.slice(0, 8), ...(PET_GESTOS[cfg.tipo] || []).filter((g) => !g[2] && !g[3])]; const [g, ms] = l[Math.floor(Math.random() * l.length)]; gesto(g, ms); }
     }
     if (cfg.seguir && mouse && !jogo && agora() - mouse.t < 15000 && !['comendo', 'brincando', 'arranhando'].includes(modo)) {
       const tx = mouse.x - W() / 2, ty = voa() ? Math.max(0, window.innerHeight - mouse.y - chaoY() - H() / 2) : 0;
@@ -830,15 +1058,20 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') ultimaAcao = agora(); }, { passive: true });
 
   // ----- interação: tocar (carinho), tocar duas vezes (truque), segurar e arrastar, esfregar -----
-  function carinho() {
+  function carinho(regiao = 'cafune') {
+    ultimaInteracao = agora(); alvo = null; v = 0;
+    const dormia = modo === 'dormindo';
+    mais('a', regiao === 'rabo' ? -2 : regiao === 'abraco' ? 14 : 8);
+    if (dormia) { setModo('parado', 1500); animarParado('acorda'); return; }
+    if (regiao !== 'cafune' || Math.random() < 0.7) { if (animarParado(regiao, 400)) { if (regiao !== 'rabo') petCoracoes(el, regiao === 'abraco' ? 12 : 5); navigator.vibrate?.(10); if (cfg.som && Math.random() < 0.5) petSom(cfg.tipo); return; } }
     if (cfg.som) petSom(cfg.tipo);
-    alvo = null; v = 0; setModo('parado', 2600);
+    setModo('parado', 2600);
     el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz');
     clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove('feliz'), 900);
     petCoracoes(el); navigator.vibrate?.(10);
   }
   function truque() {
-    alvo = null; v = 0; setModo('parado', 2200);
+    ultimaInteracao = agora(); mais('a', 6); alvo = null; v = 0; setModo('parado', 2200); delete el.dataset.anim;
     el.classList.remove('feliz', 'truque'); void el.offsetWidth; el.classList.add('truque');
     clearTimeout(el._tt); el._tt = setTimeout(() => el.classList.remove('truque'), 1100);
     if (cfg.som) { petSom(cfg.tipo); setTimeout(() => petSomExtra('pega'), 700); }
@@ -853,11 +1086,15 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     if (e.button > 0) return;
     e.preventDefault();
     const sx = e.clientX, sy = e.clientY, r = el.getBoundingClientRect(), ox = sx - r.left, oy = r.bottom - sy;
-    let arrastou = false, ult = { x: sx, y: sy, t: agora() }, vel = { x: 0, y: 0 };
+    let arrastou = false, abracou = false, ult = { x: sx, y: sy, t: agora() }, vel = { x: 0, y: 0 };
+    const rx = (sx - r.left) / r.width, ry = (sy - r.top) / r.height;
+    const deLado = el.classList.contains('de-lado'), raboLado = deLado ? (dir > 0 ? rx < 0.25 : rx > 0.75) : ry > 0.55 && (rx > 0.78 || rx < 0.12);
+    const regiao = raboLado ? 'rabo' : ry < 0.48 ? 'cafune' : 'barriga';
+    const segura = setTimeout(() => { if (!arrastou) { abracou = true; carinho('abraco'); } }, 650);
     try { el.setPointerCapture(e.pointerId); } catch {}
     const mover = (m) => {
-      if (!arrastou && Math.hypot(m.clientX - sx, m.clientY - sy) > 8) {
-        arrastou = true; segurado = true; pulo = false; pulosTramp = 0; alvo = null; v = 0; if (modo === 'caixa' || modo === 'pulando') setModo('parado'); if (jogo) fimJogo(); el.classList.add('pego');
+      if (!arrastou && !abracou && Math.hypot(m.clientX - sx, m.clientY - sy) > 8) {
+        clearTimeout(segura); arrastou = true; segurado = true; pulo = false; pulosTramp = 0; alvo = null; v = 0; if (modo === 'caixa' || modo === 'pulando') setModo('parado'); if (jogo) fimJogo(); el.classList.add('pego');
         if (cfg.som) petSom(cfg.tipo);
       }
       if (!arrastou) return;
@@ -870,11 +1107,13 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     };
     const soltar = (u) => {
       el.removeEventListener('pointermove', mover); el.removeEventListener('pointerup', soltar); el.removeEventListener('pointercancel', soltar);
+      clearTimeout(segura);
       if (!arrastou) {
-        if (u.type === 'pointercancel') return;
-        if (agora() - ultimoToque < 330) { ultimoToque = 0; truque(); } else { ultimoToque = agora(); carinho(); }
+        if (u.type === 'pointercancel' || abracou) return;
+        if (agora() - ultimoToque < 330) { ultimoToque = 0; truque(); } else { ultimoToque = agora(); carinho(regiao); }
         return;
       }
+      ultimaInteracao = agora();
       segurado = false; el.classList.remove('pego'); el.style.setProperty('--balanco', '0deg');
       if (voa()) { v = 0; irPara(x + vel.x * 260, y + 60); return; }
       vx = Math.max(-900, Math.min(900, vel.x * 1000));
@@ -894,13 +1133,41 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   // ----- brincadeiras -----
   function fimJogo(msg) { if (jogo) { jogo.limpar?.(); jogo = null; } alvo = null; parar(2500); if (msg) aviso?.(msg); }
   function comemorar() { if (cfg.som) petSom(cfg.tipo); petSomExtra('pega'); el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz'); setTimeout(() => el.classList.remove('feliz'), 900); petCoracoes(el); }
-  function bola() {
+  // Bolinha: ele corre atrás, traz de volta e espera você jogar de novo (clique ou arraste a bolinha).
+  function bola(lanc) {
     const b = document.createElement('div'); b.className = 'pet-bola'; b.innerHTML = PET_ITENS.bola.svg; document.body.appendChild(b);
     const daEsq = centro() > window.innerWidth / 2;
-    const o = { x: daEsq ? -20 : window.innerWidth + 20, y: window.innerHeight * 0.35, vx: (daEsq ? 1 : -1) * (320 + Math.random() * 220), vy: 120, t0: agora(), quiques: 0 };
+    const o = lanc ? { x: lanc.x - 12, y: lanc.y, vx: lanc.vx, vy: lanc.vy, t0: agora(), quiques: 0 } : { x: daEsq ? -20 : window.innerWidth + 20, y: window.innerHeight * 0.35, vx: (daEsq ? 1 : -1) * (320 + Math.random() * 220), vy: 120, t0: agora(), quiques: 0 };
+    let fase = 'voando', buscas = 0, esperaDesde = 0, pediu = 0;
+    const boca = () => (dir > 0 ? x + W() * 0.86 : x + W() * 0.14);
+    const lancar = (vx2, vy2) => { o.vx = vx2; o.vy = vy2; o.y = Math.max(o.y, 2); fase = 'voando'; o.t0 = agora(); b.classList.remove('espera'); alvo = null; ultimaInteracao = agora(); if (cfg.som) petSomExtra('pega'); };
+    b.addEventListener('pointerdown', (ev) => {
+      if (fase !== 'esperando') return; ev.preventDefault(); ev.stopPropagation();
+      try { b.setPointerCapture(ev.pointerId); } catch {}
+      let ult = { x: ev.clientX, y: ev.clientY, t: agora() }, vel = { x: 0, y: 0 }, moveu = false;
+      const mv = (m) => { const t = agora(), d = Math.max(1, t - ult.t); vel = { x: (m.clientX - ult.x) / d, y: (m.clientY - ult.y) / d }; ult = { x: m.clientX, y: m.clientY, t }; if (Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) > 6) moveu = true; if (moveu) { o.x = m.clientX - 12; o.y = Math.max(0, window.innerHeight - m.clientY - chaoY() - 12); } };
+      const up = () => {
+        b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up);
+        if (moveu && Math.hypot(vel.x, vel.y) > 0.15) lancar(Math.max(-1100, Math.min(1100, vel.x * 1000)), Math.max(150, Math.min(900, -vel.y * 1000)));
+        else { const lado = o.x + 12 > centro() ? 1 : -1; lancar(lado * (380 + Math.random() * 320), 380 + Math.random() * 220); }
+      };
+      b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    });
+    const entregar = () => {
+      fase = 'esperando'; esperaDesde = agora(); o.y = 0; o.vx = 0; o.vy = 0; o.x = boca() - 12 + dir * 8; b.classList.add('espera');
+      if (cfg.som) petSomExtra('quica'); animarParado(Math.random() < 0.5 ? 'pedindo' : 'brincar', 6000);
+      if (buscas === 1) aviso?.('Clique na bolinha ou arraste para jogar de novo.');
+    };
     jogo = {
       limpar: () => b.remove(),
       passo(dt) {
+        if (fase === 'trazendo') { o.x = boca() - 12; o.y = y + H() * 0.3; b.style.transform = `translate(${o.x}px, ${-(chaoY() + o.y)}px)`; return; }
+        if (fase === 'esperando') {
+          b.style.transform = `translate(${o.x}px, ${-(chaoY() + o.y)}px)`;
+          if (agora() - pediu > 4500 && modo === 'parado' && !el.dataset.anim) { pediu = agora(); animarParado(Math.random() < 0.5 ? 'pedindo' : 'brincar', 3000); }
+          if (agora() - esperaDesde > 16000) { const n = buscas; fimJogo(n > 1 ? `${cfg.nome || 'Seu bichinho'} buscou a bolinha ${n} vezes!` : ''); }
+          return;
+        }
         const ax = o.x, ay = o.y;
         o.vy -= 1100 * dt; o.x += o.vx * dt; o.y += o.vy * dt;
         const quicar = (base) => { o.y = base; if (Math.abs(o.vy) > 80) { o.vy = -o.vy * 0.62; o.quiques++; if (cfg.som) petSomExtra('quica'); } else o.vy = 0; o.vx *= 0.86; };
@@ -927,7 +1194,13 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
         if (o.x < 4 || o.x > window.innerWidth - 30) { o.vx = -o.vx * 0.7; o.x = Math.max(4, Math.min(window.innerWidth - 30, o.x)); }
         b.style.transform = `translate(${o.x}px, ${-(chaoY() + o.y)}px) rotate(${o.x * 2}deg)`;
         const perto = Math.abs(o.x + 12 - (dir > 0 ? x + W() * 0.85 : x + W() * 0.15)) < 26 && Math.abs(o.y - y) < (voa() ? 40 : 30);
-        if (perto && agora() - o.t0 > 500) { fimJogo(); comemorar(); return; }
+        if (perto && agora() - o.t0 > 500) {
+          buscas++; mais('a', 7); mais('e', -4); fase = 'trazendo'; alvo = null; if (cfg.som) petSomExtra('pega'); petCoracoes(el, 3);
+          if (voa() || energia < 15) { fimJogo(); comemorar(); return; }
+          const ex = mouse && agora() - mouse.t < 30000 ? mouse.x : window.innerWidth / 2;
+          irPara(ex - W() / 2 - (ex > centro() ? 50 : -50), 0, { correr: humorAtual === 'animado', aoChegar: () => { dir = ex >= centro() ? 1 : -1; entregar(); } });
+          return;
+        }
         if (agora() - o.t0 > 14000) { fimJogo(); return; }
         if (!alvo || !alvo.dinamico) irPara(0, 0, { correr: true, dinamico: () => (jogo ? { x: xJunto(o.x + 12), y: o.y } : null) });
       },
@@ -989,6 +1262,76 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       aviso?.(n ? `Você estourou ${n} bolha${n > 1 ? 's' : ''}!${p} ${n >= 10 ? 'Recorde de diversão!' : ''}` : doPet ? `${nome} estourou ${doPet} bolha${doPet > 1 ? 's' : ''}!` : 'As bolhas foram embora voando.'); comemorar(); }, 12000);
   }
 
+  // ----- chão: clicar chama até ali; dois cliques jogam a bolinha -----
+  const piso = document.createElement('div'); piso.className = 'pet-piso'; piso.setAttribute('aria-hidden', 'true'); document.body.appendChild(piso);
+  let pisoT = 0;
+  piso.addEventListener('click', (ev) => {
+    const px = ev.clientX; clearTimeout(pisoT);
+    if (ev.detail >= 2) { if (jogo) fimJogo(); ultimaInteracao = agora(); const lado = px > centro() ? 1 : -1; bola({ x: px, y: 160, vx: lado * (120 + Math.random() * 200), vy: 260 }); return; }
+    pisoT = setTimeout(() => {
+      if (jogo || segurado) return; ultimaInteracao = agora();
+      const ty = voa() ? Math.max(0, window.innerHeight - ev.clientY - chaoY() - H() / 2) : 0;
+      irPara(px - W() / 2, ty, { correr: Math.abs(px - centro()) > 300, aoChegar: () => { dir = px >= centro() ? 1 : -1; animarParado('chamado'); } });
+    }, 260);
+  });
+  // ----- reage ao que você faz no site -----
+  window.addEventListener('keydown', (ev) => {
+    if (!ativo || !ev.target.closest?.('input, textarea')) return;
+    curiosoAte = agora() + 4000;
+    const r = ev.target.getBoundingClientRect(); olhar = { x: r.left + Math.min(r.width, 30 + ev.target.value.length * 8), y: r.top + r.height / 2, t: agora() };
+    const nome = (cfg.nome || '').trim().toLowerCase();
+    if (nome.length > 1 && ev.target.value.toLowerCase().includes(nome) && agora() - digitouEm > 8000) { digitouEm = agora(); setTimeout(() => animarParado('chamado'), 200); if (cfg.som) petSom(cfg.tipo); return; }
+    if (agora() - digitouEm > 9000 && modo === 'parado' && Math.random() < 0.5) { digitouEm = agora(); animarParado('digitar'); }
+  });
+  let rolouEm = 0;
+  window.addEventListener('wheel', (ev) => { if (!ativo || Math.abs(ev.deltaY) < 90 || agora() - rolouEm < 6000 || segurado) return; rolouEm = agora(); if (Math.random() < 0.35 && modo !== 'dormindo') animarParado('rolagem'); }, { passive: true });
+  let saiuEm = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { saiuEm = Date.now(); return; }
+    if (ativo && saiuEm && Date.now() - saiuEm > 180000) setTimeout(() => { animarParado('oi'); balao(null, sorteiaFala(['Você voltou!', 'Que saudade!', 'Oba, oi!']), 2600); }, 600);
+  });
+  const sorteiaFala = (l) => l[Math.floor(Math.random() * l.length)];
+  // Treino: comandos com chance de obedecer, que sobe com o nível, o humor e petiscos.
+  let ultimoCmd = 0;
+  const nivel = () => Math.floor(Math.sqrt((cfg.treino?.xp || 0) / 3));
+  function comando(k) {
+    if (!ativo) return { ok: false };
+    if (jogo) fimJogo();
+    ultimaInteracao = agora(); ultimaAcao = agora();
+    if (modo === 'dormindo') { setModo('parado', 1200); animarParado('acorda'); return { ok: false, msg: 'Acordou agora... tenta de novo.' }; }
+    const base = { gato: 0.42, coelho: 0.5, passaro: 0.55, cavalo: 0.6, cachorro: 0.68 }[cfg.tipo] || 0.5;
+    const mod = { animado: 0.15, feliz: 0.1, focado: 0.05, sonolento: -0.3, faminto: -0.2, entediado: -0.05, assustado: -0.35, gordinho: -0.1 }[humorAtual] || 0;
+    const chance = Math.min(0.97, base + nivel() * 0.07 + mod + (agora() - petiscoEm < 20000 ? 0.15 : 0));
+    alvo = null; v = 0; dir = mouse && mouse.x >= centro() ? 1 : dir;
+    if (Math.random() < chance) {
+      animarParado('cmd-' + k, 300); mais('a', 3); mais('e', -2); ultimoCmd = agora();
+      const xp = (cfg.treino?.xp || 0) + 1, antes = nivel(); salvar({ treino: { ...(cfg.treino || {}), xp } });
+      const depois = Math.floor(Math.sqrt(xp / 3));
+      return { ok: true, msg: depois > antes ? `Subiu para o nível ${depois} de treino!` : '' };
+    }
+    animarParado('recusa'); balao(null, '?', 1400);
+    return { ok: false, msg: humorAtual === 'sonolento' ? 'Está com sono demais para truques.' : humorAtual === 'faminto' ? 'Com fome não rola... que tal um petisco?' : cfg.tipo === 'gato' ? 'Gato é assim: hoje não.' : 'Não foi dessa vez. Tenta de novo!' };
+  }
+  let petiscoEm = 0;
+  function petisco() {
+    if (!ativo) return;
+    if (jogo) fimJogo();
+    ultimaInteracao = agora(); petiscoEm = agora();
+    const t = document.createElement('div'); t.className = 'pet-petisco'; t.innerHTML = petPote('racao').replace(/<path[^>]*d="M3 10[\s\S]*$/, '</svg>');
+    const px = centro() + dir * W() * 0.3; t.style.left = `${px - 8}px`; t.style.bottom = `${chaoY() + y + H() * 1.6}px`; document.body.appendChild(t);
+    alvo = null; v = 0; setModo('parado', 1600);
+    setTimeout(() => { t.remove(); animarParado('petisco'); if (cfg.som) { petSomExtra('mastiga'); } petCoracoes(el, 4); mais('a', 10); mais('e', 3);
+      const nb = Math.min(100, barriga() + 6), comeuEm = Date.now() - ((100 - nb) / 9) * 3600000;
+      if (agora() - ultimoCmd < 15000) salvar({ treino: { ...(cfg.treino || {}), xp: (cfg.treino?.xp || 0) + 1 }, comeuEm });
+      else salvar({ comeuEm }); }, 520);
+  }
+  function chamar() {
+    if (!ativo) return; if (jogo) fimJogo(); ultimaInteracao = agora();
+    if (modo === 'dormindo') { setModo('parado', 800); }
+    const ex = mouse && agora() - mouse.t < 30000 ? mouse.x : window.innerWidth / 2;
+    irPara(ex - W() / 2, voa() ? 120 : 0, { correr: true, aoChegar: () => { dir = ex >= centro() ? 1 : -1; animarParado('chamado'); if (cfg.som) petSom(cfg.tipo); } });
+  }
+
   // ----- comida -----
   function darComida(k) {
     if (jogo) fimJogo();
@@ -1000,9 +1343,9 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     p.style.left = `${px}px`; p.style.width = `${w}px`; chao.appendChild(p);
     const meio = px + w / 2;
     setTimeout(() => irPara(xJunto(meio), 0, { correr: true, aoChegar: () => {
-      dir = meio >= centro() ? 1 : -1; setModo('comendo', 4200); p.classList.add('comendo');
+      dir = meio >= centro() ? 1 : -1; setModo('comendo', 4200); p.classList.add('comendo'); ultimaInteracao = agora(); mais('a', 8); mais('e', 6);
       if (cfg.som) { petSomExtra('mastiga'); setTimeout(() => petSomExtra('mastiga'), 900); setTimeout(() => petSomExtra('mastiga'), 1900); }
-      setTimeout(() => { p.classList.add('vazio'); comemorar(); salvar({ comeuEm: Date.now(), peso: +Math.min(1, gordura() + 0.18).toFixed(3), pesoEm: Date.now() }); setTimeout(() => { gordoAte = 0; }, 400); setTimeout(() => p.remove(), 900); }, 4200);
+      setTimeout(() => { p.classList.add('vazio'); comemorar(); salvar({ comeuEm: Date.now(), peso: +Math.min(1, gordura() + 0.18).toFixed(3), pesoEm: Date.now() }); setTimeout(() => { gordoAte = 0; }, 400); setTimeout(() => p.remove(), 900); setTimeout(() => animarParado('comida'), 300); }, 4200);
     } }), 450);
   }
 
@@ -1012,12 +1355,15 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   return {
     atualizar(novo, visivel) {
       const tipoAntes = cfg.tipo; cfg = { ...PET_PADRAO, ...novo };
-      ativo = !!visivel; el.hidden = !ativo; chao.hidden = !ativo; frenteEl.hidden = !ativo;
+      ativo = !!visivel; el.hidden = !ativo; chao.hidden = !ativo; frenteEl.hidden = !ativo; piso.hidden = !ativo;
       if (!ativo) { if (jogo) fimJogo(); return; }
       if (tipoAntes !== cfg.tipo) { y = 0; alvo = null; parar(800); }
       desenhar(); desenharItens();
     },
-    barriga, darComida, gordura,
+    barriga, darComida, gordura, comando, petisco, chamar,
+    get humor() { return humorAtual; }, get energia() { return energia; }, get alegria() { return alegria; }, get nivel() { return nivel(); },
+    contexto({ cronometro } = {}) { if (cronometro == null) return; const antes = focado; focado = !!cronometro; if (focado !== antes && ativo && !segurado) setTimeout(() => animarParado(focado ? 'cronometro' : 'cronometroFim'), 900); },
+    animar(ev) { return animarParado(ev); },
     visitarItem(k) { const it = (cfg.itens || []).find((i) => i.k === k); if (it && ativo) visitar(it); },
     gesto(g) { if (ativo) { alvo = null; v = 0; const ms = gesto(g); setModo('parado', ms + 300); } },
     falar(texto, ms = 3600) { if (!ativo || agora() < falaAte) return; falaAte = agora() + 1200; balao(null, texto, ms); },
