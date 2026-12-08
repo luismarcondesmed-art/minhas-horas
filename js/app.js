@@ -55,7 +55,7 @@ const dayLabel = (iso) => { const d = parseISO(iso), h = hojeISO(), ontem = toIS
 function aplicarTema() {
   const t = prefs.tema || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = t;
-  $('meta[name=theme-color]').content = t === 'dark' ? '#2a201a' : '#ffffff';
+  $('meta[name=theme-color]').content = t === 'dark' ? '#141210' : '#ffffff';
   $('#btnTema').innerHTML = t === 'dark' ? I.sun : I.moon;
   $('#btnTema').title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
 }
@@ -156,6 +156,8 @@ function renderPet(esconder) {
   mundo = mundo || createPetWorld({ el: b, chao: $('#petChao'), salvar: savePet, aviso: (m) => toast(m) });
   const vis = !esconder && p.ligado;
   mundo.atualizar(p, vis);
+  if (vis && !renderPet.oi) { renderPet.oi = true; const n = (data.settings.nome || conta?.nome || '').trim().split(/\s+/)[0];
+    setTimeout(() => mundo.falar(`Oi${n ? ', ' + n : ''}! ${sorteia(['Que bom te ver.', 'Vamos nessa?', 'Senti sua falta!'])}`), 1400); }
   $('#btnCant').hidden = !vis;
   const nm = PET_TIPOS.find(([k]) => k === p.tipo)?.[1] || 'Bichinho';
   b.setAttribute('aria-label', `${p.nome || nm}: clique para fazer carinho`); b.title = p.nome || nm;
@@ -339,8 +341,13 @@ function renderReg() {
   if ($('#migSim')) { $('#migSim').onclick = migrar; $('#migNao').onclick = () => { prefs.migrado = true; savePrefs(); renderAll(); }; }
   tick();
 }
+const sorteia = (l) => l[Math.floor(Math.random() * l.length)];
+let pausaAvisada = 0;
 function tick() {
   const p = data.ponto;
+  // A cada 2 horas de cronômetro, o bichinho lembra de fazer uma pausa.
+  if (p && !p.pausadoEm) { const h = Math.floor(elapsedMs(p) / 7200000) * 2; if (h >= 2 && h > pausaAvisada) { pausaAvisada = h; mundo?.reagir('atento'); mundo?.falar(`Já são ${h}h! Que tal uma pausa e um copo d'água?`, 6000); } }
+  else if (!p) pausaAvisada = 0;
   document.title = p ? `${clock(elapsedMs(p))} · Minhas Horas` : 'Minhas Horas';
   if (tab !== 'reg' || !$('#clock')) return;
   $('#clock').textContent = p ? clock(elapsedMs(p)) : '0:00:00';
@@ -368,6 +375,7 @@ async function iniciar(desc = $('#tDesc')?.value.trim() || '', catId = prefs.cat
   prefs.desc = ''; prefs.catId = catId; savePrefs();
   await store.savePonto({ inicioTs: Date.now(), pausaMs: 0, pausadoEm: null, categoriaId: catId, descricao: desc });
   navigator.vibrate?.(15);
+  mundo?.reagir('atento'); mundo?.falar(sorteia(['Começou! Vou ficar aqui torcendo.', 'Bora! Tô de olho no relógio.', 'Bom trabalho! Qualquer coisa, me chama.']));
 }
 async function parar() {
   const p = data.ponto; if (!p) return;
@@ -375,6 +383,7 @@ async function parar() {
   const ini = new Date(p.inicioTs), pausaMs = (p.pausaMs || 0) + (p.pausadoEm ? Date.now() - p.pausadoEm : 0);
   const e = { id: newId(), data: toISO(ini), inicio: nowHM(ini), fim: nowHM(), pausaMin: Math.round(pausaMs / 60000), categoriaId: p.categoriaId, descricao: p.descricao };
   novoId = e.id; await store.saveEntry(e); await store.savePonto(null); navigator.vibrate?.(15);
+  mundo?.reagir('comemora'); mundo?.falar(sorteia([`+${fmtH(entryMinutes(e))}! Mandou bem.`, `${fmtH(entryMinutes(e))} guardadinhas.`, 'Salvo! Merece um descanso.']));
   toast(`Salvo: ${fmtH(entryMinutes(e))}`, 'Desfazer', async () => { await store.deleteEntry(e.id); await store.savePonto(p); });
 }
 
@@ -559,6 +568,7 @@ function bindNovo() {
     if (e.target.closest('#nvSalvar')) {
       if (!nv.data || !nv.inicio || !nv.fim || !entryMinutes(nv)) return toast('Informe quando começou e quando terminou.');
       const s = nv; novoId = s.id; await store.saveEntry(s); d.close();
+      mundo?.reagir('comemora'); mundo?.falar('Anotado!');
       toast(`Adicionado: ${fmtH(entryMinutes(s))}${s.data !== hojeISO() ? ` em ${br(s.data)}` : ''}`, 'Desfazer', () => store.deleteEntry(s.id));
     }
   });

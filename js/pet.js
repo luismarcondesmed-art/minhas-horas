@@ -269,6 +269,12 @@ export function petSomExtra(tipo) {
       g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
       s.connect(f).connect(g).connect(ctx.destination); s.start(t0); s.stop(t0 + 0.1);
     }
+  } else if (tipo === 'ronrona') {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createOscillator(), amg = ctx.createGain();
+    s.buffer = petRuido(ctx); s.loop = true; f.type = 'lowpass'; f.frequency.value = 260;
+    am.frequency.value = 24; amg.gain.value = 0.09; g.gain.value = 0.0001;
+    am.connect(amg).connect(g.gain); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.1, t + 0.25); g.gain.linearRampToValueAtTime(0.0001, t + 1.8);
+    s.connect(f).connect(g).connect(ctx.destination); s.start(t); am.start(t); s.stop(t + 1.9); am.stop(t + 1.9);
   } else if (tipo === 'bolha') petVoz(ctx, { t0: t, dur: 0.08, freqs: [900, 260], tipo: 'sine', filtro: 600, q: 0.7, vol: 0.2 });
   else if (tipo === 'quica') petVoz(ctx, { t0: t, dur: 0.07, freqs: [300, 140], tipo: 'triangle', filtro: 500, q: 0.7, vol: 0.18 });
   else if (tipo === 'pega') petVoz(ctx, { t0: t, dur: 0.25, freqs: [660, 990, 1320], tipo: 'triangle', filtro: 1500, q: 0.6, vol: 0.12 });
@@ -278,9 +284,10 @@ export function petSomExtra(tipo) {
 export function createPetWorld({ el, chao, salvar, aviso }) {
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
   let cfg = { ...PET_PADRAO }, ativo = false, raf = 0, ultimo = 0, chaveDesenho = '', chaveItens = '';
-  let x = null, y = 0, dir = 1, modo = 'parado', ate = 0, alvo = null, fase = 0;
+  let x = null, y = 0, dir = 1, modo = 'parado', ate = 0, alvo = null, fase = 0, v = 0, vy = 0, segurado = false, caindo = false;
+  let olhar = null, gestoAte = 0, esfrega = { d: 0, t: 0, ate: 0 }, ultimoToque = 0, falaAte = 0;
   let mouse = null, jogo = null, editando = false, itensEl = new Map();
-  el.innerHTML = '<span class="pet-frente"></span><span class="pet-lado"></span><span class="pet-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span><span class="pet-balao" aria-hidden="true"></span>';
+  el.innerHTML = '<span class="pet-sombra" aria-hidden="true"></span><span class="pet-frente"></span><span class="pet-lado"></span><span class="pet-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span><span class="pet-balao" aria-hidden="true"></span>';
   const $f = el.querySelector('.pet-frente'), $l = el.querySelector('.pet-lado'), $balao = el.querySelector('.pet-balao');
   const voa = () => cfg.tipo === 'passaro';
   const W = () => el.offsetWidth || 80;
@@ -309,9 +316,27 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     el.dataset.tipo = cfg.tipo;
   }
   function aplicar() {
-    const lado = ['andando', 'correndo', 'voando', 'comendo', 'arranhando', 'cheirando', 'brincando'].includes(modo) || (voa() && y > 2);
-    el.dataset.modo = modo; el.classList.toggle('de-lado', lado); el.classList.toggle('esq', dir < 0);
-    el.style.left = `${Math.round(x)}px`; el.style.bottom = `${Math.round(chaoY() + y + (modo === 'voando' ? Math.sin(fase) * 5 : 0))}px`;
+    const lado = !segurado && !caindo && (['andando', 'correndo', 'voando', 'comendo', 'arranhando', 'cheirando', 'brincando'].includes(modo) || (voa() && y > 2));
+    el.dataset.modo = segurado ? 'segurado' : caindo ? 'caindo' : modo; el.classList.toggle('de-lado', lado); el.classList.toggle('esq', dir < 0);
+    const alt = y + (modo === 'voando' && !segurado ? Math.sin(fase) * 5 : 0);
+    el.style.left = `${x.toFixed(1)}px`; el.style.bottom = `${(chaoY() + alt).toFixed(1)}px`;
+    const c = centro(), Wv = window.innerWidth; el.classList.toggle('borda-d', c > Wv - 130); el.classList.toggle('borda-e', c < 130);
+    // sombra fica no chão e encolhe com a altura
+    const k = Math.max(0.25, 1 - alt / 260);
+    el.style.setProperty('--sombra-y', `${alt.toFixed(1)}px`); el.style.setProperty('--sombra-k', k.toFixed(3));
+    // ritmo das patas acompanha a velocidade
+    if (lado) el.style.setProperty('--ritmo', `${(modo === 'correndo' ? Math.max(0.22, Math.min(0.42, 62 / Math.max(v, 1))) : Math.max(0.38, Math.min(0.95, 34 / Math.max(v, 1)))).toFixed(3)}s`);
+    // olhos e cabeça acompanham o cursor (de frente)
+    if (!lado && olhar && agora() - olhar.t < 6000 && modo !== 'dormindo') {
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * 0.42;
+      const dx = olhar.x - cx, dy = olhar.y - cy, d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / 220);
+      el.style.setProperty('--ox', `${((dx / d) * 2.6 * f).toFixed(2)}px`); el.style.setProperty('--oy', `${((dy / d) * 2.2 * f).toFixed(2)}px`);
+      el.style.setProperty('--rot', `${Math.max(-9, Math.min(9, dx / 40)).toFixed(1)}deg`);
+    } else { el.style.setProperty('--ox', '0px'); el.style.setProperty('--oy', '0px'); el.style.setProperty('--rot', '0deg'); }
+  }
+  // Gestos quando está parado: olhar em volta, espreguiçar, coçar a orelha, bocejar.
+  function gesto(g) {
+    el.dataset.gesto = g; clearTimeout(gesto.t); gesto.t = setTimeout(() => { delete el.dataset.gesto; }, 1700);
   }
 
   // ----- itens no chão -----
@@ -381,10 +406,12 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     }
     setModo('cheirando', 2200);
   }
-  function balao(tipo) {
-    $balao.innerHTML = tipo === 'fome' ? petPote((PET_COMIDAS.find((f) => f.para.includes(cfg.tipo)) || PET_COMIDAS[0]).k) : '';
+  function balao(tipo, texto, ms = 3200) {
+    el.classList.toggle('fala', !!texto);
+    if (texto) { const sp = document.createElement('span'); sp.textContent = texto; $balao.replaceChildren(sp); }
+    else $balao.innerHTML = tipo === 'fome' ? petPote((PET_COMIDAS.find((f) => f.para.includes(cfg.tipo)) || PET_COMIDAS[0]).k) : '';
     el.classList.remove('com-balao'); void el.offsetWidth; el.classList.add('com-balao');
-    clearTimeout(balao.t); balao.t = setTimeout(() => el.classList.remove('com-balao'), 3200);
+    clearTimeout(balao.t); balao.t = setTimeout(() => el.classList.remove('com-balao', 'fala'), ms);
   }
 
   // ----- loop -----
@@ -395,7 +422,20 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     if (x === null) x = maxX();
     x = Math.min(x, maxX());
     fase += dt * 9;
+    if (segurado) { aplicar(); return; }
+    if (caindo) {
+      vy -= 2000 * dt; y += vy * dt;
+      if (y <= 0) {
+        y = 0; caindo = false; v = 0;
+        el.classList.remove('pousa'); void el.offsetWidth; el.classList.add('pousa'); setTimeout(() => el.classList.remove('pousa'), 500);
+        if (cfg.som) petSomExtra('quica'); parar(1400);
+      }
+      aplicar(); return;
+    }
     if (jogo) jogo.passo(dt, t);
+    if (!alvo && modo === 'parado' && !el.dataset.gesto && agora() > gestoAte && !reduzir.matches && Math.random() < dt * 0.35) {
+      gestoAte = agora() + 3500; gesto(['olha', 'espreguica', 'coca', 'boceja', 'olha'][Math.floor(Math.random() * 5)]);
+    }
     if (cfg.seguir && mouse && !jogo && agora() - mouse.t < 15000 && !['comendo', 'brincando', 'arranhando'].includes(modo)) {
       const tx = mouse.x - W() / 2, ty = voa() ? Math.max(0, window.innerHeight - mouse.y - chaoY() - H() / 2) : 0;
       const dist = Math.hypot(tx - x, ty - y);
@@ -405,13 +445,19 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     if (alvo) {
       if (alvo.dinamico) { const p = alvo.dinamico(); if (!p) { alvo = null; parar(1500); } else { alvo.x = Math.max(0, Math.min(maxX(), p.x)); alvo.y = voa() ? Math.max(0, p.y || 0) : 0; } }
       if (alvo) {
-        const vel = modo === 'voando' ? (alvo.correr ? 240 : 150) : alvo.correr ? 190 : 58;
+        const vmax = voa() && (alvo.y > 2 || y > 2) ? (alvo.correr ? 260 : 160) : alvo.correr ? 210 : 62;
+        const acel = alvo.correr ? 700 : 260, frear = alvo.dinamico ? 1e9 : acel * 1.3;
         const dx = alvo.x - x, dy = alvo.y - y, dist = Math.hypot(dx, dy);
-        if (Math.abs(dx) > 1.5) dir = dx > 0 ? 1 : -1;
+        // acelera suave, freia antes de chegar
+        v = Math.min(vmax, v + acel * dt, Math.sqrt(2 * frear * dist) + 8);
+        const vel = Math.max(v, 12);
+        if (Math.abs(dx) > 4) dir = dx > 0 ? 1 : -1;
         if (voa()) modo = dist < 2 && alvo.y < 1 ? modo : 'voando';
         else modo = alvo.correr ? 'correndo' : 'andando';
         if (dist <= vel * dt || dist < 1.5) {
-          x = alvo.x; y = alvo.y; const cb = alvo.aoChegar, din = alvo.dinamico; alvo = null;
+          const pousou = voa() && y > 4 && alvo.y < 1;
+          x = alvo.x; y = alvo.y; v = 0; const cb = alvo.aoChegar, din = alvo.dinamico; alvo = null;
+          if (pousou) { el.classList.remove('pousa'); void el.offsetWidth; el.classList.add('pousa'); setTimeout(() => el.classList.remove('pousa'), 500); }
           if (cb) cb(); else if (!din) parar(voa() && y > 2 ? 1500 : 2500 + Math.random() * 6000);
           else setModo('parado', 0);
         } else { x += (dx / dist) * vel * dt; y += (dy / dist) * vel * dt; }
@@ -424,18 +470,70 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
     aplicar();
   }
   // Seguir: mouse (movimento) e toque (onde tocar).
-  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, t: agora() }; }, { passive: true });
+  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { mouse = { x: e.clientX, y: e.clientY, t: agora() }; olhar = mouse; } }, { passive: true });
   window.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && !e.target.closest('.pet, dialog, button, input, a')) mouse = { x: e.clientX, y: e.clientY, t: agora() }; }, { passive: true });
   document.addEventListener('mouseleave', () => { mouse = null; });
 
-  // Carinho
-  el.addEventListener('click', () => {
+  // ----- interação: tocar (carinho), tocar duas vezes (truque), segurar e arrastar, esfregar -----
+  function carinho() {
     if (cfg.som) petSom(cfg.tipo);
-    if (modo === 'dormindo') { if (!voa()) y = Math.min(y, y); }
-    alvo = null; setModo('parado', 2600);
+    if (modo === 'dormindo' && !voa()) y = 0;
+    alvo = null; v = 0; setModo('parado', 2600);
     el.classList.remove('feliz'); void el.offsetWidth; el.classList.add('feliz');
     clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove('feliz'), 900);
     petCoracoes(el); navigator.vibrate?.(10);
+  }
+  function truque() {
+    alvo = null; v = 0; setModo('parado', 2200);
+    el.classList.remove('feliz', 'truque'); void el.offsetWidth; el.classList.add('truque');
+    clearTimeout(el._tt); el._tt = setTimeout(() => el.classList.remove('truque'), 1100);
+    if (cfg.som) { petSom(cfg.tipo); setTimeout(() => petSomExtra('pega'), 700); }
+    setTimeout(() => petCoracoes(el, 9), 650);
+  }
+  function ronronar() {
+    alvo = null; v = 0; setModo('ronronando', 2400);
+    if (cfg.som) petSomExtra(cfg.tipo === 'gato' ? 'ronrona' : 'pega');
+    petCoracoes(el, 4);
+  }
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, r = el.getBoundingClientRect(), ox = sx - r.left, oy = r.bottom - sy;
+    let arrastou = false, ult = { x: sx, y: sy, t: agora() }, vel = { x: 0, y: 0 };
+    try { el.setPointerCapture(e.pointerId); } catch {}
+    const mover = (m) => {
+      if (!arrastou && Math.hypot(m.clientX - sx, m.clientY - sy) > 8) {
+        arrastou = true; segurado = true; alvo = null; v = 0; if (jogo) fimJogo(); el.classList.add('pego');
+        if (cfg.som) petSom(cfg.tipo);
+      }
+      if (!arrastou) return;
+      const tt = agora(), d = Math.max(1, tt - ult.t);
+      vel = { x: (m.clientX - ult.x) / d, y: (m.clientY - ult.y) / d }; ult = { x: m.clientX, y: m.clientY, t: tt };
+      x = Math.max(0, Math.min(maxX(), m.clientX - ox));
+      y = Math.max(0, Math.min(window.innerHeight - chaoY() - H(), window.innerHeight - m.clientY - oy - chaoY()));
+      if (Math.abs(vel.x) > 0.05) dir = vel.x > 0 ? 1 : -1;
+      el.style.setProperty('--balanco', `${Math.max(-25, Math.min(25, -vel.x * 18)).toFixed(1)}deg`);
+    };
+    const soltar = (u) => {
+      el.removeEventListener('pointermove', mover); el.removeEventListener('pointerup', soltar); el.removeEventListener('pointercancel', soltar);
+      if (!arrastou) {
+        if (u.type === 'pointercancel') return;
+        if (agora() - ultimoToque < 330) { ultimoToque = 0; truque(); } else { ultimoToque = agora(); carinho(); }
+        return;
+      }
+      segurado = false; el.classList.remove('pego'); el.style.setProperty('--balanco', '0deg');
+      if (voa()) { v = 0; irPara(x + vel.x * 260, y + 60); return; }
+      if (y > 1) { caindo = true; vy = Math.max(-200, Math.min(420, -vel.y * 320)); } else parar(1500);
+    };
+    el.addEventListener('pointermove', mover); el.addEventListener('pointerup', soltar); el.addEventListener('pointercancel', soltar);
+  });
+  // Esfregar o cursor em cima: carinho caprichado.
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons || segurado) return;
+    const tt = agora();
+    if (tt - esfrega.t > 500) { esfrega.d = 0; esfrega.px = e.clientX; esfrega.py = e.clientY; }
+    esfrega.d += Math.abs(e.clientX - (esfrega.px ?? e.clientX)) + Math.abs(e.clientY - (esfrega.py ?? e.clientY)); esfrega.px = e.clientX; esfrega.py = e.clientY; esfrega.t = tt;
+    if (esfrega.d > 320 && tt > esfrega.ate) { esfrega.d = 0; esfrega.ate = tt + 3000; ronronar(); }
   });
 
   // ----- brincadeiras -----
@@ -534,6 +632,12 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
       desenhar(); desenharItens();
     },
     barriga, darComida,
+    falar(texto, ms = 3600) { if (!ativo || agora() < falaAte) return; falaAte = agora() + 1200; balao(null, texto, ms); },
+    reagir(tipo) {
+      if (!ativo || segurado) return;
+      if (tipo === 'comemora') { alvo = null; v = 0; setModo('parado', 2600); comemorar(); }
+      else if (tipo === 'atento') { if (modo === 'dormindo') setModo('parado', 2000); gesto('olha'); }
+    },
     brincar(k) { if (jogo) fimJogo(); ({ bola, cacar, bolhas })[k]?.(); },
     arrumar(sim) { editando = sim; chaveItens = ''; desenharItens(); },
     get editando() { return editando; },
