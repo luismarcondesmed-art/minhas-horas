@@ -290,7 +290,7 @@ export function createPetWorld({ el, chao, salvar, aviso }) {
   const maxX = () => Math.max(0, window.innerWidth - W() - 6);
   const centro = () => x + W() / 2;
   const agora = () => performance.now();
-  const barriga = () => Math.max(0, Math.min(100, 100 - ((Date.now() - (cfg.comeuEm || 0)) / 3600000) * 9));
+  const barriga = () => (cfg.comeuEm ? Math.max(0, Math.min(100, 100 - ((Date.now() - cfg.comeuEm) / 3600000) * 9)) : 75);
 
   function setModo(m, ms) { modo = m; if (ms != null) ate = agora() + ms; }
   function parar(ms = 2500) { alvo = null; setModo('parado', ms); }

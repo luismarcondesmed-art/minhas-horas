@@ -546,3 +546,12 @@ body:has(.pet:not([hidden])) .page { padding-bottom: 170px; }
   .pet-edit { top: auto; bottom: calc(120px + env(safe-area-inset-bottom)); font-size: 13px; }
   .barriga { padding: 0 16px 10px; }
 }
+.cant .dlg-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.cant .dlg-tabs::-webkit-scrollbar { display: none; }
+.cant .dlg-tabs button { flex: none; }
+@media (max-width: 640px) {
+  .conta:not(:has(img, .av)) small { display: none; }
+  .conta { margin-right: 0; }
+  .cant .dlg-tabs { gap: 16px; }
+}
+@media (max-width: 640px) { .conta:not(:has(img, .av)) { padding: 4px 10px; flex: none; } .conta:not(:has(img, .av)) .cn b { overflow: visible; text-overflow: clip; } .tools { gap: 0; } .top-in { gap: 14px; } }
