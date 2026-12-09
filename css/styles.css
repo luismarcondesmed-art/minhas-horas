@@ -1,19 +1,25 @@
 /* Minhas Horas — minimalista, tipografia serifada.
-   Claro: papel branco, tinta quase preta, acento marrom.
-   Escuro: roxo acinzentado, superfícies em camadas, texto lavanda clara, acento lilás. */
+   Paleta "Lavanda" (a mesma identidade nos dois modos):
+   - Tinta: texto principal (quase preto arroxeado / lavanda clara)
+   - Lavanda: cor da marca — botão principal, abas, links, foco
+   - Framboesa: horas extras e o botão Parar
+   - Menta: sucesso; Cereja: alertas e exclusão
+   Claro: papel levemente lavanda. Escuro: roxo acinzentado em camadas. */
 
 :root {
   color-scheme: light;
-  --bg: #ffffff; --soft: #f7f4f0; --ink: #221c18; --muted: #8a7f76; --line: #ebe5de;
-  --accent: #7b4a2b; --accent-ink: #ffffff; --extra: #b0532c; --ok: #4d7a46; --neg: #a8432f;
-  --shadow: 0 20px 60px rgba(40, 25, 15, .18);
+  --bg: #fcfbfe; --soft: #f4f1fa; --surface: #ffffff; --ink: #1e1a29; --muted: #625a72; --line: #e5e0ee;
+  --accent: #5b3db0; --accent-ink: #ffffff; --extra: #a8326a; --extra-ink: #ffffff; --ok: #2e7a52; --neg: #b4263f;
+  --shadow: 0 20px 60px rgba(40, 25, 80, .16);
+  --veu: rgba(30, 20, 50, .42);
   --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #211d2a; --soft: #2a2535; --ink: #f1edf8; --muted: #a9a1bb; --line: #383146;
-  --accent: #b8a1f2; --accent-ink: #1c1626; --extra: #f3a5c8; --ok: #93d6b0; --neg: #ff9aa6;
-  --surface: #2b2537; --shadow: 0 24px 70px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 240, 220, .04);
+  --bg: #211d2a; --soft: #2a2535; --surface: #2b2537; --ink: #f1edf8; --muted: #a9a1bb; --line: #383146;
+  --accent: #b8a1f2; --accent-ink: #1c1626; --extra: #f3a5c8; --extra-ink: #1c1626; --ok: #93d6b0; --neg: #ff9aa6;
+  --shadow: 0 24px 70px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 240, 220, .04);
+  --veu: rgba(12, 8, 20, .55);
 }
 
 * { box-sizing: border-box; }
@@ -125,7 +131,7 @@ select.line { appearance: none; background: none; padding-right: 22px;
 
 /* ---------- Pop-up de ajustes ---------- */
 .dlg { width: min(640px, calc(100vw - 24px)); max-height: min(86vh, 900px); padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: var(--shadow); }
-.dlg::backdrop { background: rgba(30, 20, 14, .45); backdrop-filter: blur(2px); }
+.dlg::backdrop { background: var(--veu); backdrop-filter: blur(2px); }
 .dlg[open] { display: flex; flex-direction: column; animation: up .18s ease-out; }
 @keyframes up { from { opacity: 0; transform: translateY(10px); } }
 .dlg-h { display: flex; align-items: center; padding: 18px 22px 10px; }
@@ -559,7 +565,7 @@ body:has(.pet:not([hidden])) .page { padding-bottom: 170px; }
 @media (max-width: 640px) { .conta:not(:has(img, .av)) { padding: 4px 10px; flex: none; } .conta:not(:has(img, .av)) .cn b { overflow: visible; text-overflow: clip; } .tools { gap: 0; } .top-in { gap: 14px; } }
 
 /* ======== Modo escuro: superfícies em camadas ======== */
-:root { --surface: #ffffff; --chao-a: rgba(123, 74, 43, .06); --chao-l: rgba(123, 74, 43, .16); }
+:root { --chao-a: rgba(91, 61, 176, .05); --chao-l: rgba(91, 61, 176, .16); }
 :root[data-theme="dark"] { --chao-a: rgba(184, 161, 242, .07); --chao-l: rgba(184, 161, 242, .2); }
 :root[data-theme="dark"] .dlg, :root[data-theme="dark"] .pet-balao, :root[data-theme="dark"] .pet-balao::after { background: var(--surface); }
 :root[data-theme="dark"] .top { background: color-mix(in srgb, var(--bg) 82%, transparent); }
@@ -574,7 +580,7 @@ body:has(.pet:not([hidden])) .page { padding-bottom: 170px; }
 .pet { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .pet.pego { cursor: grabbing; z-index: 47; }
 /* sombra no chão */
-.pet-sombra { position: absolute; left: 14%; right: 14%; bottom: -3px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 25, 15, .28), transparent);
+.pet-sombra { position: absolute; left: 14%; right: 14%; bottom: -3px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 25, 80, .26), transparent);
   transform: translateY(var(--sombra-y, 0px)) scale(var(--sombra-k, 1)); opacity: calc(var(--sombra-k, 1) * 1); pointer-events: none; }
 :root[data-theme="dark"] .pet-sombra { background: radial-gradient(closest-side, rgba(8, 4, 16, .6), transparent); }
 .pet { filter: none !important; }
@@ -1577,3 +1583,115 @@ body:has(.pet:not([hidden])) .page { padding-bottom: 170px; }
 @media (prefers-reduced-motion: reduce) { .pet-briga, .pet-briga *, .pet-estrelas i, .pet-poeira { animation: none !important; } }
 .petqual { margin: 0 0 14px; }
 .cant-sub { margin: 18px 0 8px; font-size: 15px; }
+
+/* ======== v21: paleta Lavanda e revisão de design/acessibilidade ======== */
+/* Identidade igual nos dois modos: lavanda nas ações e na navegação, framboesa nas horas extras */
+.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.go.stop, :root[data-theme="dark"] .go.stop { background: var(--extra); border-color: var(--extra); color: var(--extra-ink); }
+.go:not(:disabled):hover { box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
+.btn.pri, .chip[aria-pressed="true"], .seg button[aria-pressed="true"], .dy[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.act[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.act[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--accent-ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); }
+.tabs button::after, .dlg-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); }
+.tabs button::after { background: var(--accent); }
+.dlg-tabs button[aria-selected="true"] { color: var(--ink); }
+.stats { border-top-color: var(--accent); }
+.dlg { background: var(--surface); }
+.pet-balao, .pet-balao::after { background: var(--surface); }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.line:focus { border-bottom-color: var(--accent); }
+.toast { background: var(--ink); color: var(--bg); }
+:root[data-theme="dark"] .toast { background: #ece5fb; color: #1c1626; }
+body { background: radial-gradient(1200px 600px at 50% -200px, rgba(91, 61, 176, .06), transparent) var(--bg) fixed; }
+.brand { color: var(--accent); }
+.who { color: var(--accent); }
+
+/* Item 4: área de toque de 44 px (o desenho continua do mesmo tamanho) */
+.icon { width: 44px; height: 44px; }
+.act { min-height: 44px; }
+.btn { min-height: 44px; height: auto; }
+.chip { min-height: 40px; }
+.dadd { width: 40px; height: 40px; }
+.seg button { min-height: 38px; }
+@media (max-width: 640px) {
+  .tools { gap: 0; }
+  .top-in { gap: 10px; }
+  .chip { min-height: 44px; }
+}
+
+/* Item 6: "Adicionar manualmente" é secundário: sem tracejado e sem negrito colorido */
+.addbig, :root[data-theme="dark"] .addbig { border: 1px solid var(--line); background: var(--soft); }
+.addbig:hover, :root[data-theme="dark"] .addbig:hover { border-style: solid; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--soft)); }
+.addbig b { font-weight: 500; color: var(--ink); }
+.addbig > svg { width: 30px; height: 30px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+:root[data-theme="dark"] .addbig > svg { color: var(--accent); }
+
+/* Itens 3 e 7: Histórico com um número principal e uma linha de apoio */
+.resumo { margin: 22px 0 6px; padding: 16px 0 14px; border-top: 1px solid var(--accent); border-bottom: 1px solid var(--line); }
+.resumo .stat { padding: 0; border: 0; }
+.resumo .l { font-size: 14px; color: var(--muted); }
+.resumo .v { font-size: 44px; line-height: 1.1; letter-spacing: -.01em; }
+.resumo .stat.x .v { color: var(--extra); }
+.resumo .stat.pos .v { color: var(--ok); } .resumo .stat.neg .v { color: var(--neg); }
+.resumo .mini { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; font-size: 15px; color: var(--muted); }
+.resumo .mini b { color: var(--ink); font-weight: 500; }
+.resumo .mini .xt b { color: var(--extra); }
+.pa { margin: 8px 0 4px; border-bottom: 1px solid var(--line); }
+.pa > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-size: 15px; color: var(--ink); }
+.pa > summary::-webkit-details-marker { display: none; }
+.pa > summary .pa-mix { flex: 1; display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--soft); max-width: 260px; }
+.pa > summary .pa-mix i { display: block; height: 100%; }
+.pa > summary svg { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; margin-left: auto; }
+.pa[open] > summary svg { transform: rotate(180deg); }
+.pa[open] { padding-bottom: 10px; }
+.hact .btn svg { width: 16px; height: 16px; }
+
+/* Item 5: abas dos pop-ups quebram linha no celular em vez de sumir pela borda */
+@media (max-width: 640px) {
+  .dlg-tabs, .cant .dlg-tabs { flex-wrap: wrap; column-gap: 18px; row-gap: 0; overflow: visible; }
+  .dlg-h { padding: 16px 16px 8px; }
+  .dlg-tabs { padding: 0 16px; } .dlg-b { padding: 16px; } .dlg-f { padding: 12px 16px; }
+}
+
+/* Item 8: painel do Cantinho alinhado em grade */
+.cstat { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 12px; padding: 0 22px 14px; font-size: 14px; color: var(--muted); }
+.cstat .hum { grid-column: 1 / -1; margin: 0 0 2px; }
+.cstat .hum b { color: var(--ink); font-weight: 500; }
+.cstat .bb { height: 8px; background: var(--soft); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+.cstat .bb i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .6s; }
+.cstat .bb i.ok { background: var(--ok); } .cstat .bb i.fome { background: var(--extra); }
+.cstat small { font-size: 13px; text-align: right; min-width: 3ch; }
+@media (max-width: 640px) { .cstat { padding: 0 16px 12px; } }
+
+/* Item 1: o bichinho não cobre informação */
+/* No celular o chão vira uma faixa própria: o conteúdo rola por trás dela, nunca por baixo do bichinho */
+@media (max-width: 640px) {
+  body:has(.pet:not([hidden]))::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; z-index: 38; pointer-events: none;
+    height: calc(80px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line);
+    box-shadow: 0 -10px 18px -12px color-mix(in srgb, var(--ink) 18%, transparent); }
+  .pet-chao::before { display: none; }
+  body:has(.pet:not([hidden])) .page { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+}
+/* Enquanto se edita ou digita, o bichinho fica quieto (sem balão por cima dos campos) */
+body:has(.edit) .pet-balao, body:has(.page input:focus) .pet-balao, body:has(.page select:focus) .pet-balao { display: none !important; }
+@media (min-width: 641px) {
+  /* no computador, o chão fica só como um degradê leve abaixo do conteúdo */
+  .pet-chao::before { height: calc(36px + env(safe-area-inset-bottom)); }
+}
+h1.brand { margin: 0; font-size: 20px; }
+@media (max-width: 640px) { h1.brand { display: block !important; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+/* No celular o balão de fala fica ao lado do bichinho, dentro da faixa do chão, e não por cima do conteúdo */
+@media (max-width: 640px) {
+  .pet.fala .pet-balao, .pet.fala.borda-d .pet-balao { left: auto; right: calc(100% + 10px); bottom: 50%; transform: translateY(50%); max-width: min(220px, calc(100vw - 110px)); }
+  .pet.fala.borda-e .pet-balao { right: auto; left: calc(100% + 10px); }
+  .pet.fala.com-balao .pet-balao, .pet.fala.borda-d.com-balao .pet-balao, .pet.fala.borda-e.com-balao .pet-balao { animation: balaoLado .3s ease-out both; }
+  .pet.fala .pet-balao::after, .pet.fala.borda-d .pet-balao::after { left: auto; right: -6px; bottom: 50%; margin: 0 0 -5px; transform: rotate(-45deg); }
+  .pet.fala.borda-e .pet-balao::after { right: auto; left: -6px; transform: rotate(135deg); }
+}
+@keyframes balaoLado { from { opacity: 0; transform: translateY(50%) scale(.9); } to { opacity: 1; transform: translateY(50%); } }
+.dh { align-items: center; padding-bottom: 2px; }
+/* Histórico: período em cima, filtros à esquerda e ações à direita */
+.hbar .nav { order: -1; flex-basis: 100%; }
+.hbar .hact { margin-left: auto; }
+@media (max-width: 640px) { .hbar .hact { margin-left: 0; } }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#fcfbfe">
   <title>Minhas Horas</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -15,7 +15,7 @@
 <body>
   <header class="top">
     <div class="top-in">
-      <span class="brand">Minhas Horas</span>
+      <h1 class="brand">Minhas Horas</h1>
       <nav class="tabs" role="tablist" aria-label="Seções">
         <button role="tab" id="tabReg" data-tab="reg" aria-selected="true">Registrar</button>
         <button role="tab" id="tabHist" data-tab="hist" aria-selected="false">Histórico</button>
@@ -31,8 +31,10 @@
     </div>
   </header>
 
-  <main class="page" id="vReg" role="tabpanel" aria-labelledby="tabReg"></main>
-  <main class="page" id="vHist" role="tabpanel" aria-labelledby="tabHist" hidden></main>
+  <main>
+    <section class="page" id="vReg" role="tabpanel" aria-labelledby="tabReg"></section>
+    <section class="page" id="vHist" role="tabpanel" aria-labelledby="tabHist" hidden></section>
+  </main>
 
   <dialog class="dlg" id="dlgAjustes" aria-labelledby="ajTit"></dialog>
   <dialog class="dlg" id="dlgNovo" aria-labelledby="nvTit"></dialog>
