@@ -4,7 +4,7 @@ import {
   periodRange, shiftPeriod, rangeSummary,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
-import { PET_TIPOS, PET_CORES, PET_GATOS, PET_RACAS, PET_HUMOR_NOME, petComandosDe, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld } from './pet.js';
+import { PET_TIPOS, PET_CORES, PET_GATOS, PET_RACAS, PET_HUMOR_NOME, petComandosDe, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld, petEstadoIcone } from './pet.js';
 import { createLocalStore, createCloudStore, createArtifactStore, newId, slugApelido } from './store.js';
 
 /* ---------- Constantes ---------- */
@@ -226,7 +226,7 @@ function drawCant() {
   }
   $('#dlgCant').innerHTML = `
     <div class="dlg-h"><h2 id="cantTit">Cantinho ${p.nome ? 'de ' + esc(p.nome) : 'do bichinho'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
-    <div class="cstat">${mundo ? `<p class="hum">Humor: <b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b></p>
+    <div class="cstat">${mundo ? `<p class="hum">Humor: <b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b> <span class="hum-ic">${petEstadoIcone(mundo.humor)}</span></p>
       <span>Energia</span><div class="bb"><i style="width:${Math.round(mundo.energia)}%"></i></div><small>${Math.round(mundo.energia)}%</small>
       <span>Alegria</span><div class="bb"><i style="width:${Math.round(mundo.alegria)}%"></i></div><small>${Math.round(mundo.alegria)}%</small>` : ''}
       <span>Barriguinha</span><div class="bb"><i style="width:${bar}%" class="${bar < 30 ? 'fome' : 'ok'}"></i></div><small>${bar < 30 ? `${esc(nm)} está com fome!` : bar < 70 ? 'dá para um lanchinho' : 'cheia'}</small></div>

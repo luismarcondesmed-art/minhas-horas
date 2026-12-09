@@ -1695,3 +1695,71 @@ h1.brand { margin: 0; font-size: 20px; }
 .hbar .nav { order: -1; flex-basis: 100%; }
 .hbar .hact { margin-left: auto; }
 @media (max-width: 640px) { .hbar .hact { margin-left: 0; } }
+
+/* ---------- Bichinho: rosto expressivo e estado visível ---------- */
+.pet { filter: drop-shadow(0 6px 10px rgba(40, 25, 70, .16)); }
+.pet-palpebra { opacity: 0; transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(var(--palp, 0)); transition: transform .5s cubic-bezier(.3, .7, .3, 1), opacity .3s; }
+.pet-olhos-feliz, .pet-olhos-fechados, .pet-sobr { opacity: 0; transition: opacity .25s; }
+.pet-olhos { transition: opacity .2s; }
+.pet-sobr path { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .4s cubic-bezier(.3, .7, .3, 1.2), translate .4s; }
+.pet-bochechas { opacity: .42; transition: opacity .4s; }
+.pet-bocas > * { opacity: 0; transition: opacity .2s; }
+.pet-boca { transition: opacity .2s; }
+/* pálpebras: sono, tédio, concentração */
+.pet[data-humor] .pet-frente .pet-olhos { scale: 1; }
+.pet[data-humor="sonolento"] .pet-palpebra { opacity: 1; --palp: .58; }
+.pet[data-humor="entediado"] .pet-palpebra { opacity: 1; --palp: .4; }
+.pet[data-humor="focado"] .pet-palpebra { opacity: 1; --palp: .22; }
+.pet[data-humor="gordinho"] .pet-palpebra { opacity: 1; --palp: .32; }
+.pet[data-humor="animado"] .pet-frente .pet-olhos { scale: 1.1; }
+.pet[data-humor="carente"] .pet-frente .pet-olhos { scale: 1.16; }
+.pet[data-humor="assustado"] .pet-frente .pet-olhos { scale: 1.24; }
+.pet[data-humor="curioso"] .pet-frente .pet-olhos { scale: 1.12; }
+/* sobrancelhas */
+.pet[data-humor="faminto"] .pet-sobr, .pet[data-humor="carente"] .pet-sobr, .pet[data-humor="assustado"] .pet-sobr,
+.pet[data-humor="curioso"] .pet-sobr, .pet[data-humor="focado"] .pet-sobr, .pet[data-humor="entediado"] .pet-sobr { opacity: .9; }
+.pet[data-humor="faminto"] .s-e, .pet[data-humor="carente"] .s-e { transform: rotate(-20deg); }
+.pet[data-humor="faminto"] .s-d, .pet[data-humor="carente"] .s-d { transform: rotate(20deg); }
+.pet[data-humor="assustado"] .pet-sobr path { translate: 0 -2.5px; }
+.pet[data-humor="assustado"] .s-e { transform: rotate(-12deg); } .pet[data-humor="assustado"] .s-d { transform: rotate(12deg); }
+.pet[data-humor="curioso"] .s-d { translate: 0 -2.5px; transform: rotate(-12deg); }
+.pet[data-humor="curioso"] .s-e { translate: 0 .5px; }
+.pet[data-humor="focado"] .s-e { transform: rotate(14deg); } .pet[data-humor="focado"] .s-d { transform: rotate(-14deg); }
+.pet[data-humor="entediado"] .pet-sobr path { translate: 0 2.2px; }
+/* bocas */
+.pet[data-humor="feliz"]:not([data-tipo="cachorro"]) .pet-frente .bx-sorriso, .pet[data-humor="animado"]:not([data-tipo="cachorro"]) .pet-frente .bx-sorriso,
+.pet[data-humor="assustado"] .pet-frente .bx-o, .pet[data-humor="faminto"]:not([data-tipo="cachorro"]) .pet-frente .bx-o,
+.pet[data-humor="carente"] .pet-frente .bx-triste, .pet[data-humor="entediado"] .pet-frente .bx-triste { opacity: 1; }
+.pet[data-humor="feliz"]:not([data-tipo="cachorro"]) .pet-frente .pet-boca, .pet[data-humor="animado"]:not([data-tipo="cachorro"]) .pet-frente .pet-boca,
+.pet[data-humor="assustado"] .pet-frente .pet-boca, .pet[data-humor="faminto"]:not([data-tipo="cachorro"]) .pet-frente .pet-boca,
+.pet[data-humor="carente"] .pet-frente .pet-boca, .pet[data-humor="entediado"] .pet-frente .pet-boca { opacity: 0; }
+.pet[data-humor="feliz"] .pet-bochechas, .pet[data-humor="animado"] .pet-bochechas, .pet[data-humor="carente"] .pet-bochechas { opacity: .75; }
+/* olhos felizes (carinho, ronronar) e fechados (dormindo) */
+.feliz .pet-frente .pet-olhos, .pet[data-modo="ronronando"] .pet-frente .pet-olhos, .pet[data-modo="dormindo"] .pet-frente .pet-olhos { opacity: 0; }
+.feliz .pet-olhos-feliz, .pet[data-modo="ronronando"] .pet-olhos-feliz, .pet[data-modo="dormindo"] .pet-olhos-fechados { opacity: 1; }
+.feliz .pet-bochechas, .pet[data-modo="ronronando"] .pet-bochechas { opacity: .85; }
+.feliz:not([data-tipo="cachorro"]) .pet-frente .bx-sorriso { opacity: 1; } .feliz:not([data-tipo="cachorro"]) .pet-frente .pet-boca { opacity: 0; }
+.pet[data-modo="dormindo"] .pet-frente .pet-tudo { animation: dormeRespira 3.6s ease-in-out infinite; }
+@keyframes dormeRespira { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.04, .95); } }
+/* jeito de cada estado */
+.pet[data-humor="sonolento"] .pet-frente .pet-cabeca { animation: cabeceia 5.5s ease-in-out infinite; }
+@keyframes cabeceia { 0%, 55%, 100% { transform: rotate(0) translateY(0); } 70% { transform: rotate(-4deg) translateY(7%); } 76% { transform: rotate(-1deg) translateY(1%); } }
+.pet[data-humor="faminto"] .pet-frente .pet-barriga { animation: ronco 3.4s ease-in-out infinite; transform-origin: 50% 70%; }
+@keyframes ronco { 0%, 70%, 100% { transform: none; } 74% { transform: scale(1.05, .97) translateX(-1%); } 78% { transform: scale(.98, 1.02) translateX(1%); } 82% { transform: scale(1.03, .98); } }
+.pet[data-humor="carente"] .pet-frente .pet-cabeca { animation: pedeColo 3.2s ease-in-out infinite; }
+@keyframes pedeColo { 0%, 100% { transform: rotate(0); } 40%, 60% { transform: rotate(8deg) translateY(-2%); } }
+.pet[data-humor="animado"] .pet-frente .pet-orelhas { animation: petOrelha .5s ease-in-out infinite; }
+/* toque: amassa um pouquinho e volta com mola */
+.pet .pet-frente .pet-tudo { transition: scale .4s cubic-bezier(.3, 1.8, .5, 1); }
+.pet:active:not([data-modo="segurado"]) .pet-frente .pet-tudo { scale: 1.08 .9; transition-duration: .1s; }
+/* ícone do estado sobre a cabeça */
+.pet-estado { position: absolute; top: -12px; right: -10px; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); box-shadow: 0 3px 10px rgba(40, 25, 80, .2);
+  display: grid; place-items: center; opacity: 0; pointer-events: none; animation: petEstado 10s ease-in-out infinite; }
+.pet-estado svg { width: 19px; height: 19px; display: block; }
+.pet-estado:empty, .pet.fala .pet-estado, .pet[data-modo="segurado"] .pet-estado, .pet[data-modo="dormindo"] .pet-estado, .pet[data-anim] .pet-estado { display: none; }
+.pet[data-humor="faminto"] .pet-estado, .pet[data-humor="carente"] .pet-estado, .pet[data-humor="assustado"] .pet-estado { animation-duration: 5s; }
+@keyframes petEstado { 0%, 6% { opacity: 0; transform: translateY(8px) scale(.5); } 12%, 42% { opacity: 1; transform: none; } 27% { transform: translateY(-3px); } 50%, 100% { opacity: 0; transform: translateY(-6px) scale(.8); } }
+@media (max-width: 640px) { .pet-estado { width: 26px; height: 26px; top: -8px; right: -6px; } .pet-estado svg { width: 16px; height: 16px; } }
+@media (prefers-reduced-motion: reduce) { .pet-estado { animation: none; opacity: 1; } .pet-palpebra, .pet-sobr path { transition: none; } }
+.pet[data-humor="feliz"] .pet-estado, .pet[data-humor="gordinho"] .pet-estado { animation-duration: 22s; }
+.hum-ic svg { width: 20px; height: 20px; vertical-align: -4px; }
