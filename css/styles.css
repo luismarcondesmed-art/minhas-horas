@@ -1695,3 +1695,22 @@ h1.brand { margin: 0; font-size: 20px; }
 .hbar .nav { order: -1; flex-basis: 100%; }
 .hbar .hact { margin-left: auto; }
 @media (max-width: 640px) { .hbar .hact { margin-left: 0; } }
+
+/* ======== v22: áreas seguras no iPhone e no Android ========
+   Com viewport-fit=cover o site ocupa a tela toda e env(safe-area-inset-*) passa a valer:
+   tudo que fica preso nas bordas recua o espaço da barra de gestos, do entalhe e das barras do navegador. */
+:root { --sa-b: env(safe-area-inset-bottom, 0px); --sa-t: env(safe-area-inset-top, 0px); --sa-l: env(safe-area-inset-left, 0px); --sa-r: env(safe-area-inset-right, 0px); }
+.top { padding-top: var(--sa-t); }
+.top-in { padding-left: max(20px, var(--sa-l)); padding-right: max(20px, var(--sa-r)); }
+.page { padding-left: max(20px, var(--sa-l)); padding-right: max(20px, var(--sa-r)); padding-bottom: calc(96px + var(--sa-b)); }
+body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); }
+.toast { bottom: calc(22px + var(--sa-b)); }
+.dlg { max-height: min(86vh, 900px); max-height: min(calc(100dvh - 32px - var(--sa-t) - var(--sa-b)), 900px); }
+.pet-edit { top: calc(72px + var(--sa-t)); }
+@media (max-width: 640px) {
+  .top-in { padding-left: max(14px, var(--sa-l)); padding-right: max(14px, var(--sa-r)); }
+  .page { padding-left: max(16px, var(--sa-l)); padding-right: max(16px, var(--sa-r)); }
+  body:has(.pet:not([hidden])) .page { padding-bottom: calc(120px + var(--sa-b)); }
+  body:has(.pet:not([hidden])) .toast { bottom: auto; top: calc(70px + var(--sa-t)); }
+  .pet-edit { top: auto; bottom: calc(120px + var(--sa-b)); }
+}

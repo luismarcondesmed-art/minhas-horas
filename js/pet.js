@@ -838,11 +838,18 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
   // Medidas guardadas: ler o layout a cada quadro deixava tudo mais pesado no celular.
   let medW = 0, medH = 0, chaoTop = 0, medAte = 0;
   const ow = (e) => (e._w ??= e.offsetWidth), oh = (e) => (e._h ??= e.offsetHeight);
-  function medir() { medW = el.offsetWidth || medW || 80; medH = el.offsetHeight || medH || 80; chaoTop = chao.getBoundingClientRect().top; if (!chaoTop) chaoTop = window.innerHeight; medAte = agora() + 1500; }
+  // Base real dos elementos fixos. No iPhone e no Android a altura da janela (innerHeight) não bate com a base
+  // de position:fixed quando as barras do navegador aparecem ou somem; medir uma régua fixa evita o bichinho afundar.
+  let fundoTop = 0;
+  const regua = document.getElementById('petRegua') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'petRegua', ariaHidden: 'true' });
+  regua.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;pointer-events:none;visibility:hidden';
+  function medir() { medW = el.offsetWidth || medW || 80; medH = el.offsetHeight || medH || 80; fundoTop = regua.getBoundingClientRect().top || window.innerHeight;
+    chaoTop = chao.getBoundingClientRect().top; if (!chaoTop) chaoTop = fundoTop; medAte = agora() + 1500; }
+  const fundo = () => fundoTop || window.innerHeight;
   const W = () => medW || 80;
   const H = () => medH || 80;
   const escala = () => (window.innerWidth < 640 ? 0.72 : 1);
-  const chaoY = () => Math.max(0, window.innerHeight - chaoTop);
+  const chaoY = () => Math.max(0, fundo() - chaoTop);
   const maxX = () => Math.max(0, window.innerWidth - W() - 6);
   const centro = () => x + W() / 2;
   const barriga = () => (cfg.comeuEm ? Math.max(0, Math.min(100, 100 - ((Date.now() - cfg.comeuEm) / 3600000) * 9)) : 75);
@@ -1031,7 +1038,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     if (lado) css('--ritmo', `${(modo === 'correndo' || modo === 'fugindo' ? Math.max(0.22, Math.min(0.42, 62 / Math.max(v, 1))) : Math.max(0.4, Math.min(0.95, 36 / Math.max(v, 1)))).toFixed(2)}s`);
     // olhos e cabeça acompanham o cursor (de frente)
     if (!lado && olhar && agora() - olhar.t < 6000 && modo !== 'dormindo') {
-      const cx = x + W() / 2, cy = window.innerHeight - base - H() * 0.58;
+      const cx = x + W() / 2, cy = fundo() - base - H() * 0.58;
       const dx = olhar.x - cx, dy = olhar.y - cy, d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / 220);
       css('--ox', `${((dx / d) * 2.6 * f).toFixed(1)}px`); css('--oy', `${((dy / d) * 2.2 * f).toFixed(1)}px`);
       css('--rot', `${Math.max(-9, Math.min(9, dx / 40)).toFixed(0)}deg`);
@@ -1124,7 +1131,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     if (op === 'zoomies') return zoomies(3 + Math.floor(Math.random() * 3));
     if (op === 'passear') {
       const L = maxX(); let nx = Math.random() * L; if (Math.abs(nx - x) < 70) nx = x > L / 2 ? x - 140 : x + 140;
-      return irPara(nx, voa() ? (Math.random() < 0.45 ? 0 : Math.random() * Math.max(0, window.innerHeight * 0.55)) : 0, { correr: oc && Math.random() < 0.15 });
+      return irPara(nx, voa() ? (Math.random() < 0.45 ? 0 : Math.random() * Math.max(0, fundo() * 0.55)) : 0, { correr: oc && Math.random() < 0.15 });
     }
     if (op === 'cochilo') { if (cfg.som && Math.random() < 0.3) petEfeito('dormir', { vol: 0.7 }); return setModo('dormindo', 9000 + Math.random() * 8000); }
     parar(3000 + Math.random() * 5000);
@@ -1208,7 +1215,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
         x = Math.max(0, Math.min(maxX(), x));
         if (Math.abs(vx) > 60) { vx = -vx * 0.55; if (cfg.som) petTocar(Math.abs(vx) > 300 ? 'bonk' : 'tum'); el.classList.remove('bate'); void el.offsetWidth; el.classList.add('bate'); setTimeout(() => el.classList.remove('bate'), 400); } else vx = 0;
       }
-      const teto = window.innerHeight - chaoY() - H();
+      const teto = fundo() - chaoY() - H();
       if (y > teto) { y = teto; vy = -Math.abs(vy) * 0.4; }
       if (Math.abs(vx) > 20) dir = vx > 0 ? 1 : -1;
       const g = chaoEm(centro()), desce = vy < -60;
@@ -1249,7 +1256,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
       gestoAte = agora() + 3500; if (Math.random() < 0.65 && animar(null, { som: Math.random() < 0.3 })) {} else { const l = [...PET_GESTOS.comum.slice(0, 8), ...(PET_GESTOS[cfg.tipo] || []).filter((g) => !g[2] && !g[3])]; const [g, ms] = l[Math.floor(Math.random() * l.length)]; gesto(g, ms); }
     }
     if (cfg.seguir && mouse && !jogo && agora() - mouse.t < 15000 && !['comendo', 'brincando', 'arranhando'].includes(modo)) {
-      const tx = mouse.x - W() / 2, ty = voa() ? Math.max(0, window.innerHeight - mouse.y - chaoY() - H() / 2) : 0;
+      const tx = mouse.x - W() / 2, ty = voa() ? Math.max(0, fundo() - mouse.y - chaoY() - H() / 2) : 0;
       const dist = voa() ? Math.hypot(tx - x, ty - y) : Math.abs(tx - x);
       if (dist > 26) irPara(tx, ty, { correr: dist > 220 });
       else if (alvo && !alvo.aoChegar) { dir = mouse.x >= centro() ? 1 : -1; parar(800); }
@@ -1336,7 +1343,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
       const tt = agora(), d = Math.max(1, tt - ult.t);
       vel = { x: (m.clientX - ult.x) / d, y: (m.clientY - ult.y) / d }; ult = { x: m.clientX, y: m.clientY, t: tt };
       x = Math.max(0, Math.min(maxX(), m.clientX - ox));
-      y = Math.max(0, Math.min(window.innerHeight - chaoY() - H(), window.innerHeight - m.clientY - oy - chaoY()));
+      y = Math.max(0, Math.min(fundo() - chaoY() - H(), fundo() - m.clientY - oy - chaoY()));
       if (Math.abs(vel.x) > 0.05) dir = vel.x > 0 ? 1 : -1;
       arrasto = { vx: vel.x, vy: vel.y, t: tt }; if (Math.hypot(vel.x, vel.y) > 0.25) mexeuEm = tt;
     };
@@ -1377,7 +1384,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     for (const o of outros()) o.convite('acompanhar', api);
     const b = document.createElement('div'); b.className = 'pet-bola'; b.innerHTML = PET_ITENS.bola.svg; document.body.appendChild(b);
     const daEsq = centro() > window.innerWidth / 2;
-    const o = lanc ? { x: lanc.x - 12, y: lanc.y, vx: lanc.vx, vy: lanc.vy, t0: agora(), quiques: 0 } : { x: daEsq ? -20 : window.innerWidth + 20, y: window.innerHeight * 0.35, vx: (daEsq ? 1 : -1) * (320 + Math.random() * 220), vy: 120, t0: agora(), quiques: 0 };
+    const o = lanc ? { x: lanc.x - 12, y: lanc.y, vx: lanc.vx, vy: lanc.vy, t0: agora(), quiques: 0 } : { x: daEsq ? -20 : window.innerWidth + 20, y: fundo() * 0.35, vx: (daEsq ? 1 : -1) * (320 + Math.random() * 220), vy: 120, t0: agora(), quiques: 0 };
     let fase = 'voando', buscas = 0, esperaDesde = 0, pediu = 0;
     const boca = () => (dir > 0 ? x + W() * 0.86 : x + W() * 0.14);
     const lancar = (vx2, vy2) => { o.vx = vx2; o.vy = vy2; o.y = Math.max(o.y, 2); fase = 'voando'; o.t0 = agora(); b.classList.remove('espera'); alvo = null; ultimaInteracao = agora(); if (cfg.som) petSomExtra('pega'); };
@@ -1385,7 +1392,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
       if (fase !== 'esperando') return; ev.preventDefault(); ev.stopPropagation();
       try { b.setPointerCapture(ev.pointerId); } catch {}
       let ult = { x: ev.clientX, y: ev.clientY, t: agora() }, vel = { x: 0, y: 0 }, moveu = false;
-      const mv = (m) => { const t = agora(), d = Math.max(1, t - ult.t); vel = { x: (m.clientX - ult.x) / d, y: (m.clientY - ult.y) / d }; ult = { x: m.clientX, y: m.clientY, t }; if (Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) > 6) moveu = true; if (moveu) { o.x = m.clientX - 12; o.y = Math.max(0, window.innerHeight - m.clientY - chaoY() - 12); } };
+      const mv = (m) => { const t = agora(), d = Math.max(1, t - ult.t); vel = { x: (m.clientX - ult.x) / d, y: (m.clientY - ult.y) / d }; ult = { x: m.clientX, y: m.clientY, t }; if (Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) > 6) moveu = true; if (moveu) { o.x = m.clientX - 12; o.y = Math.max(0, fundo() - m.clientY - chaoY() - 12); } };
       const up = () => {
         b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up);
         if (moveu && Math.hypot(vel.x, vel.y) > 0.15) lancar(Math.max(-1100, Math.min(1100, vel.x * 1000)), Math.max(150, Math.min(900, -vel.y * 1000)));
@@ -1452,7 +1459,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     if (!laser) b.innerHTML = '<svg viewBox="0 0 40 30"><g class="asa-b"><path d="M20 15 q-14 -16 -18 -6 q2 10 18 6z M20 15 q-12 12 -14 8 q0 -6 14 -8z" fill="#f2a7b8" stroke="#4a3426" stroke-width="1.5"/></g><g class="asa-b d"><path d="M20 15 q14 -16 18 -6 q-2 10 -18 6z M20 15 q12 12 14 8 q0 -6 -14 -8z" fill="#f2a7b8" stroke="#4a3426" stroke-width="1.5"/></g><path d="M20 8 v16" stroke="#4a3426" stroke-width="2.4" stroke-linecap="round"/></svg>';
     document.body.appendChild(b);
     const o = { x: centro() + dir * 120, y: laser ? 2 : 60, tx: 0, ty: 0, t0: agora(), troca: 0 };
-    const novoPonto = () => { o.tx = 20 + Math.random() * (window.innerWidth - 60); o.ty = laser ? 2 : 20 + Math.random() * Math.min(260, window.innerHeight * 0.4); o.troca = agora() + 700 + Math.random() * 1300; };
+    const novoPonto = () => { o.tx = 20 + Math.random() * (window.innerWidth - 60); o.ty = laser ? 2 : 20 + Math.random() * Math.min(260, fundo() * 0.4); o.troca = agora() + 700 + Math.random() * 1300; };
     novoPonto();
     jogo = {
       limpar: () => b.remove(),
@@ -1474,7 +1481,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
       if (!jogo || criadas >= 14) return; criadas++;
       const b = document.createElement('button'); b.className = 'pet-bolha'; b.setAttribute('aria-label', 'Estourar bolha');
       const tam = 34 + Math.random() * 30, bx = 10 + Math.random() * (window.innerWidth - tam - 20);
-      b.style.cssText = `left:${bx}px;bottom:${chaoY()}px;width:${tam}px;height:${tam}px;--sobe:${window.innerHeight * (0.55 + Math.random() * 0.35)}px;--dx:${(Math.random() - 0.5) * 120}px;animation-duration:${6 + Math.random() * 3}s`;
+      b.style.cssText = `left:${bx}px;bottom:${chaoY()}px;width:${tam}px;height:${tam}px;--sobe:${fundo() * (0.55 + Math.random() * 0.35)}px;--dx:${(Math.random() - 0.5) * 120}px;animation-duration:${6 + Math.random() * 3}s`;
       b.onpointerdown = (ev) => { ev.stopPropagation(); estourar(b); };
       b.addEventListener('animationend', () => { b.remove(); els.delete(b); });
       document.body.appendChild(b); els.add(b);
@@ -1510,7 +1517,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     if (ev.detail >= 2) { if (jogo) fimJogo(); if (amigo) fimAmigo(true); ultimaInteracao = agora(); const lado = px > centro() ? 1 : -1; bola({ x: px, y: 160, vx: lado * (120 + Math.random() * 200), vy: 260 }); return; }
     pisoT = setTimeout(() => {
       if (jogo || segurado) return; ultimaInteracao = agora();
-      const ty = voa() ? Math.max(0, window.innerHeight - ev.clientY - chaoY() - H() / 2) : 0;
+      const ty = voa() ? Math.max(0, fundo() - ev.clientY - chaoY() - H() / 2) : 0;
       irPara(px - W() / 2, ty, { correr: Math.abs(px - centro()) > 300, aoChegar: () => { dir = px >= centro() ? 1 : -1; animarParado('chamado'); } });
       for (const o of outros()) o.convite('vem', api, px);
     }, 260);
@@ -1812,7 +1819,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     const os = outros(); if (!os.length) return;
     for (const o of os) {
       const I = o.info();
-      if (I.seg || I.caindo) { olhar = { x: I.cx, y: window.innerHeight - chaoY() - I.y - H() * 0.5, t: agora() }; continue; }
+      if (I.seg || I.caindo) { olhar = { x: I.cx, y: fundo() - chaoY() - I.y - H() * 0.5, t: agora() }; continue; }
       if (alvo || amigo || modo !== 'parado' || segurado || pulo || !I.ativo || I.amigo || I.modo !== 'parado' || PET_MUNDOS.indexOf(api) < PET_MUNDOS.indexOf(o)) continue;
       if (Math.abs(I.cx - centro()) < (W() + I.w) * 0.3 && Math.abs(I.y - y) < 20) {
         sobreposto += dt;
@@ -1824,6 +1831,8 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
   // ----- API -----
   if (!raf) raf = requestAnimationFrame(passo);
   window.addEventListener('resize', () => { chaveItens = ''; desenharItens(); medAte = 0; });
+  window.visualViewport?.addEventListener('resize', () => { medAte = 0; });
+  window.addEventListener('scroll', () => { medAte = 0; }, { passive: true });
   const api = {
     info, convite,
     brincarCom(tipo) { const o = outros()[0]; if (o && ativo) { if (amigo) fimAmigo(true); if (jogo) fimJogo(); if (amigo) fimAmigo(true); return brincarCom(o, tipo); } return false; },
