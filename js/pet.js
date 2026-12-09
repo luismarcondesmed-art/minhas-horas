@@ -30,25 +30,87 @@ export function petPaleta(tipo, cor) {
   let olho = escuro ? '#f3e8da' : '#2a1d16', brilho = escuro ? '#2a1d16' : '#ffffff';
   if (frajola) claro = '#fbfaf7';
   if (gatoPreto) { olho = '#d8d33c'; brilho = '#ffffff'; claro = petMix(c, '#ffffff', 0.08); }
-  return { c, claro, fundo, linha, olho, brilho, frajola, gatoPreto, escuro, rosa: '#f4a3b5' };
+  // Contorno no tom do próprio pelo (mais leve e moderno que o traço marrom); nos bichos escuros, um brilho de borda.
+  const contorno = escuro ? petMix(c, '#ffffff', 0.2) : petMix(c, '#2a1830', 0.5);
+  return { c, claro, fundo, linha, olho, brilho, frajola, gatoPreto, escuro, rosa: '#f4a3b5', contorno };
+}
+
+// ---------- Acabamento moderno: volume suave (degradê), contorno no tom do pelo ----------
+let PET_gid = 0;
+function PET_acabamento(svg, P) {
+  const id = 'pv' + (++PET_gid).toString(36);
+  const grad = (n, cor, luz = 0.24, sombra = 0.14) => `<linearGradient id="${id}${n}" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="${petMix(cor, '#ffffff', luz)}"/><stop offset=".5" stop-color="${cor}"/><stop offset="1" stop-color="${petMix(cor, '#1a1024', sombra)}"/></linearGradient>`;
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let defs = grad('c', P.c, P.escuro ? 0.16 : 0.24) + grad('f', P.fundo, 0.18) + grad('k', P.claro, 0.35, 0.08);
+  let s = svg
+    .replace(new RegExp(`stroke="${esc(P.linha)}" stroke-width="(2|1\\.8)" stroke-linejoin="round"`, 'g'), `stroke="${P.contorno}" stroke-width="1.5" stroke-linejoin="round"`)
+    .replace(new RegExp(`stroke="${esc(P.linha)}" stroke-width="(\\d+(?:\\.\\d+)?)" stroke-linecap="round"`, 'g'), (m, w) => +w >= 5 ? `stroke="${P.contorno}" stroke-width="${(+w - 1.4).toFixed(1)}" stroke-linecap="round"` : m)
+    .replaceAll(`fill="${P.c}"`, `fill="url(#${id}c)"`)
+    .replaceAll(`fill="${P.fundo}"`, `fill="url(#${id}f)"`)
+    .replaceAll(`fill="${P.claro}"`, `fill="url(#${id}k)"`);
+  // brilho suave no alto da cabeça
+  return s.replace(/(<svg[^>]*>)/, `$1<defs>${defs}<radialGradient id="${id}l" cx=".35" cy=".25" r=".7"><stop offset="0" stop-color="#fff" stop-opacity="${P.escuro ? .12 : .32}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`)
+    .replaceAll('fill="url(#LUZ)"', `fill="url(#${id}l)"`);
+}
+
+// Olhos grandes e brilhantes, com pálpebra (sono/tédio), sobrancelhas (emoção), bochechas e olhos "felizes"/"fechados".
+// pele = cor da pálpebra (aspas simples para não virar degradê).
+function PET_olhosFrente({ y, dx, rx = 5.6, ry = 6.6, P, iris = '', fenda = false, cx = 60, bochecha = 9, bochechaY = 9 }) {
+  const { olho, linha, rosa, c } = P;
+  const escuroOlho = petLum(olho) < 0.4;
+  const um = (x) => {
+    let o = `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${olho}"/>`;
+    if (iris) o += `<ellipse cx="${x}" cy="${y + 0.4}" rx="${rx * 0.78}" ry="${ry * 0.8}" fill="${iris}"/><circle cx="${x}" cy="${y + 0.6}" r="${rx * 0.42}" fill="#16120f"/>`;
+    else if (escuroOlho) o += `<ellipse cx="${x}" cy="${y + ry * 0.42}" rx="${rx * 0.66}" ry="${ry * 0.38}" fill="${petMix(olho, '#9b8cc9', 0.45)}" opacity=".55"/>`;
+    if (fenda) o += `<ellipse cx="${x}" cy="${y}" rx="1.3" ry="${ry * 0.78}" fill="#120f0e"/>`;
+    o += `<circle cx="${(x + rx * 0.3).toFixed(1)}" cy="${(y - ry * 0.34).toFixed(1)}" r="${(rx * 0.4).toFixed(1)}" fill="#fff"/><circle cx="${(x - rx * 0.36).toFixed(1)}" cy="${(y + ry * 0.38).toFixed(1)}" r="${(rx * 0.17).toFixed(1)}" fill="#fff" opacity=".85"/>`;
+    o += `<ellipse class="pet-palpebra" cx="${x}" cy="${y}" rx="${rx + 0.9}" ry="${ry + 0.9}" fill='${c}' stroke="${linha}" stroke-width="1.5" pathLength="100" stroke-dasharray="50 50"/>`;
+    return o;
+  };
+  const xe = cx - dx, xd = cx + dx, sy = y - ry - 3.6;
+  return `<g class="pet-olhos">${um(xe)}${um(xd)}</g>` +
+    `<g class="pet-olhos-feliz" fill="none" stroke="${linha}" stroke-width="2.2" stroke-linecap="round"><path d="M${xe - rx} ${y + 1.5} q${rx} -${ry * 1.2} ${rx * 2} 0"/><path d="M${xd - rx} ${y + 1.5} q${rx} -${ry * 1.2} ${rx * 2} 0"/></g>` +
+    `<g class="pet-olhos-fechados" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"><path d="M${xe - rx} ${y} q${rx} ${ry * 0.8} ${rx * 2} 0"/><path d="M${xd - rx} ${y} q${rx} ${ry * 0.8} ${rx * 2} 0"/></g>` +
+    `<g class="pet-sobr" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"><path class="s-e" d="M${xe - 3.5} ${sy} h7"/><path class="s-d" d="M${xd - 3.5} ${sy} h7"/></g>` +
+    `<g class="pet-bochechas"><ellipse cx="${xe - bochecha + 2}" cy="${y + bochechaY}" rx="5" ry="3" fill="${rosa}"/><ellipse cx="${xd + bochecha - 2}" cy="${y + bochechaY}" rx="5" ry="3" fill="${rosa}"/></g>`;
+}
+// Bocas extras que aparecem conforme o humor (a boca de sempre some quando uma delas aparece).
+function PET_bocas(x, y, P) {
+  const { linha, rosa } = P;
+  return `<g class="pet-bocas"><path class="bx-sorriso" d="M${x - 5} ${y} q5 7 10 0z" fill="${petMix(linha, '#5a1f33', 0.4)}" stroke="${linha}" stroke-width="1.4" stroke-linejoin="round"/><path class="bx-sorriso" d="M${x - 2.6} ${y + 3.4} q2.6 -2.4 5.2 0 q-2.6 2.4 -5.2 0z" fill="${rosa}"/>` +
+    `<ellipse class="bx-o" cx="${x}" cy="${y + 2}" rx="2.6" ry="3.2" fill="${petMix(linha, '#5a1f33', 0.4)}" stroke="${linha}" stroke-width="1.2"/>` +
+    `<path class="bx-triste" d="M${x - 4} ${y + 3} q4 -3.4 8 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/></g>`;
+}
+// Olho de perfil moderno (com pálpebra).
+function PET_olhoLado(x, y, r, P, iris = '') {
+  const { olho } = P;
+  let o = `<g class="pet-olhos"><ellipse cx="${x}" cy="${y}" rx="${r * 0.86}" ry="${r}" fill="${olho}"/>`;
+  if (iris) o += `<ellipse cx="${x + 0.4}" cy="${y + 0.3}" rx="${r * 0.62}" ry="${r * 0.74}" fill="${iris}"/><circle cx="${x + 0.6}" cy="${y + 0.4}" r="${r * 0.36}" fill="#16120f"/>`;
+  if (P.gatoPreto) o += `<ellipse cx="${x}" cy="${y}" rx="1.1" ry="${r * 0.78}" fill="#120f0e"/>`;
+  o += `<circle cx="${(x + r * 0.32).toFixed(1)}" cy="${(y - r * 0.36).toFixed(1)}" r="${(r * 0.36).toFixed(1)}" fill="#fff"/><circle cx="${(x - r * 0.3).toFixed(1)}" cy="${(y + r * 0.4).toFixed(1)}" r="${(r * 0.15).toFixed(1)}" fill="#fff" opacity=".8"/>`;
+  o += `<ellipse class="pet-palpebra" cx="${x}" cy="${y}" rx="${r * 0.86 + 0.8}" ry="${r + 0.8}" fill='${P.c}'/></g>`;
+  return o;
+}
+
+// Ícone do estado (aparece de vez em quando sobre a cabeça): fome, sono, tédio, carência etc.
+export function petEstadoIcone(h) {
+  const sv = (b) => `<svg viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`;
+  return ({
+    faminto: sv('<path d="M4 12h16a8 8 0 0 1-16 0z" fill="#f2a65a"/><path d="M4 12h16" stroke="#b5652a" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="10" r="1.6" fill="#8a4b25"/><circle cx="13" cy="9.4" r="1.6" fill="#8a4b25"/><circle cx="15.6" cy="10.6" r="1.4" fill="#8a4b25"/><path d="M9 6c0-1.5 1.2-1.5 1.2-3M13 6c0-1.5 1.2-1.5 1.2-3" fill="none" stroke="#a99bc4" stroke-width="1.3" stroke-linecap="round"/>'),
+    sonolento: sv('<text x="5" y="19" font-size="13" font-weight="800" fill="#7c6bd6" font-family="system-ui,sans-serif">z</text><text x="12" y="12" font-size="9" font-weight="800" fill="#a99be6" font-family="system-ui,sans-serif">z</text>'),
+    entediado: sv('<circle cx="6" cy="12" r="1.9" fill="#8c84a0"/><circle cx="12" cy="12" r="1.9" fill="#8c84a0"/><circle cx="18" cy="12" r="1.9" fill="#8c84a0"/>'),
+    carente: sv('<path d="M12 20s-7-4.4-7-9.4A3.9 3.9 0 0 1 12 8.4a3.9 3.9 0 0 1 7 2.2c0 5-7 9.4-7 9.4z" fill="none" stroke="#e0567a" stroke-width="2" stroke-linejoin="round"/>'),
+    animado: sv('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#f2b33d"/><circle cx="19" cy="18" r="1.6" fill="#f2b33d"/>'),
+    feliz: sv('<path d="M9 17.5V6.5l8-2v10" fill="none" stroke="#7c6bd6" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="7.4" cy="17.6" rx="2.4" ry="1.9" fill="#7c6bd6"/><ellipse cx="15.4" cy="14.6" rx="2.4" ry="1.9" fill="#7c6bd6"/>'),
+    curioso: sv('<path d="M9 9a3 3 0 1 1 4.4 2.6c-.9.5-1.4 1.1-1.4 2.2v.6" fill="none" stroke="#5b3db0" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="18.4" r="1.4" fill="#5b3db0"/>'),
+    assustado: sv('<path d="M12 4v10" stroke="#e0567a" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="19" r="1.6" fill="#e0567a"/><path d="M19 7c1.4 2 1.4 3.2 0 3.6c-1.4-.4-1.4-1.6 0-3.6z" fill="#7cc0ee"/>'),
+    gordinho: sv('<path d="M7 15c-2-2-1-6 2-6.5C10 6 14 6 15 8.5c3 .5 4 4.5 2 6.5z" fill="#f6c58a"/><path d="M7 15h10" stroke="#c98a4a" stroke-width="1.6" stroke-linecap="round"/><path d="M10 11.5h.01M13 10.5h.01" stroke="#c98a4a" stroke-width="2" stroke-linecap="round"/>'),
+  })[h] || '';
 }
 export function petSVG(tipo, cor, raca) {
   if (tipo === 'cachorro' && raca && raca !== 'classico') return petCaoFrente(cor, raca);
-  const frajola = tipo === 'gato' && cor === 'frajola', gatoPreto = tipo === 'gato' && cor === 'preto';
-  const c = frajola ? '#2b2624' : gatoPreto ? '#1c1817' : /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : PET_PADRAO.cor;
-  const escuro = petLum(c) < 0.3;
-  let claro = escuro ? petMix(c, '#ffffff', 0.25) : petMix(c, '#ffffff', 0.55);
-  const fundo = escuro ? petMix(c, '#ffffff', 0.12) : petMix(c, '#000000', 0.28);
-  const linha = escuro ? '#0d0b0a' : petMix(c, '#2a1d16', 0.75);
-  let olho = escuro ? '#f3e8da' : '#2a1d16', brilho = escuro ? '#2a1d16' : '#ffffff';
-  if (frajola) claro = '#fbfaf7';
-  if (gatoPreto) { olho = '#d8d33c'; brilho = '#ffffff'; claro = petMix(c, '#ffffff', 0.08); }
-  const rosa = '#f4a3b5';
-  const olhos = (y = 60, dx = 13) => `<g class="pet-olhos">
-      <ellipse cx="${60 - dx}" cy="${y}" rx="5" ry="6" fill="${olho}"/><ellipse cx="${60 + dx}" cy="${y}" rx="5" ry="6" fill="${olho}"/>
-      ${gatoPreto ? `<ellipse cx="${60 - dx}" cy="${y}" rx="1.4" ry="4.6" fill="#120f0e"/><ellipse cx="${60 + dx}" cy="${y}" rx="1.4" ry="4.6" fill="#120f0e"/>` : ''}
-      <circle cx="${61.5 - dx}" cy="${y - 2}" r="1.7" fill="${brilho}"/><circle cx="${61.5 + dx}" cy="${y - 2}" r="1.7" fill="${brilho}"/></g>
-    <ellipse cx="${60 - dx - 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/><ellipse cx="${60 + dx + 7}" cy="${y + 9}" rx="5" ry="3" fill="${rosa}" opacity=".55"/>`;
+  const P = petPaleta(tipo, cor), { c, claro, fundo, linha, rosa, frajola, gatoPreto, escuro } = P;
+  const olhos = (y = 60, dx = 13, o = {}) => PET_olhosFrente({ y, dx, P, fenda: gatoPreto, ...o });
   const corpo = `<g class="pet-barriga"><ellipse class="pet-corpo" cx="60" cy="96" rx="27" ry="19" fill="${c}" stroke="${linha}" stroke-width="2"/>
     <ellipse cx="60" cy="100" rx="15" ry="11" fill="${claro}"/>
     <ellipse class="pet-pe pe-e" cx="47" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/><ellipse class="pet-pe pe-d" cx="73" cy="112" rx="7" ry="4.5" fill="${frajola ? claro : c}" stroke="${linha}" stroke-width="2"/></g>`;
@@ -59,19 +121,19 @@ export function petSVG(tipo, cor, raca) {
     cabeca = `<ellipse cx="60" cy="58" rx="31" ry="28" fill="${c}" ${st}/>`;
     orelhas = `<g class="pet-orelhas"><path d="M33 42 q-14 4 -10 28 q2 8 10 4 q4 -14 6 -26z" fill="${fundo}" ${st}/><path d="M87 42 q14 4 10 28 q-2 8 -10 4 q-4 -14 -6 -26z" fill="${fundo}" ${st}/></g>`;
     rosto = `${olhos(55)}<ellipse cx="60" cy="72" rx="13" ry="10" fill="${claro}"/><ellipse cx="60" cy="67" rx="5" ry="3.6" fill="${linha}"/>
-      <path d="M60 70 v4 M54 76 q6 4 12 0" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>
-      <path class="pet-lingua" d="M57 77 q3 7 6 0" fill="${rosa}" stroke="${linha}" stroke-width="1.5"/>`;
+      <g class="pet-boca"><path d="M60 70 v4 M54 76 q6 4 12 0" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>
+      <path class="pet-lingua" d="M57 77 q3 7 6 0" fill="${rosa}" stroke="${linha}" stroke-width="1.5"/></g>${PET_bocas(60, 74, P)}`;
   } else if (tipo === 'coelho') {
     atras = `<circle class="pet-rabo" cx="86" cy="104" r="7" fill="${claro}" ${st}/>`;
     orelhas = `<g class="pet-orelhas"><ellipse cx="46" cy="20" rx="8" ry="22" fill="${c}" ${st} transform="rotate(-10 46 40)"/><ellipse cx="46" cy="22" rx="3.5" ry="15" fill="${rosa}" transform="rotate(-10 46 40)"/>
       <ellipse cx="74" cy="20" rx="8" ry="22" fill="${c}" ${st} transform="rotate(10 74 40)"/><ellipse cx="74" cy="22" rx="3.5" ry="15" fill="${rosa}" transform="rotate(10 74 40)"/></g>`;
     cabeca = `<ellipse cx="60" cy="62" rx="28" ry="25" fill="${c}" ${st}/>`;
     rosto = `${olhos(60, 12)}<path d="M57 69 l3 3 l3 -3z" fill="${rosa}" stroke="${linha}" stroke-width="1.2" stroke-linejoin="round"/>
-      <path d="M60 72 v3 M60 75 q-4 3 -7 0 M60 75 q4 3 7 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/>
-      <rect x="57.5" y="76" width="5" height="4" rx="1" fill="#fff" stroke="${linha}" stroke-width="1"/>`;
+      <g class="pet-boca"><path d="M60 72 v3 M60 75 q-4 3 -7 0 M60 75 q4 3 7 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/>
+      <rect x="57.5" y="76" width="5" height="4" rx="1" fill="#fff" stroke="${linha}" stroke-width="1"/></g>${PET_bocas(60, 74, P)}`;
   } else if (tipo === 'passaro') {
     const bico = '#f3a23a';
-    return `<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="passaro">
+    return PET_acabamento(`<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="passaro">
     <g class="pet-tudo">
       <path class="pet-rabo" d="M60 96 l-12 22 l12 -6 l12 6z" fill="${fundo}" ${st}/>
       <g class="pet-asa pet-asa-e"><path d="M34 66 q-26 4 -24 26 q14 0 26 -12z" fill="${fundo}" ${st}/></g>
@@ -80,10 +142,10 @@ export function petSVG(tipo, cor, raca) {
       <ellipse cx="60" cy="82" rx="18" ry="17" fill="${claro}"/></g>
       <path d="M52 40 q2 -14 8 -10 q4 -10 8 2" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>
       <path d="M53 40 q2 -10 7 -7 q4 -7 7 2z" fill="${c}"/>
-      <g class="pet-cabeca">${olhos(60, 12).replace(/cy="(\d+(?:\.\d+)?)" rx="5" ry="3"/g, 'cy="$1" rx="4" ry="2.5"')}
+      <g class="pet-cabeca">${olhos(58, 12, { bochechaY: 10 })}
         <path d="M54 67 l6 9 l6 -9z" fill="${bico}" stroke="${linha}" stroke-width="1.6" stroke-linejoin="round"/></g>
       <path class="pet-pe" d="M52 101 v8 m-4 0 h8 M68 101 v8 m-4 0 h8" stroke="${bico}" stroke-width="2.4" stroke-linecap="round"/>
-    </g></svg>`;
+    </g></svg>`, P);
   } else if (tipo === 'cavalo') {
     atras = `<path class="pet-rabo" d="M84 92 q18 2 12 26 q-8 -6 -14 -16z" fill="${fundo}" ${st}/>`;
     orelhas = `<g class="pet-orelhas"><path d="M40 30 l2 -18 l12 14z" fill="${c}" ${st}/><path d="M80 30 l-2 -18 l-12 14z" fill="${c}" ${st}/>
@@ -91,18 +153,19 @@ export function petSVG(tipo, cor, raca) {
     cabeca = `<ellipse cx="60" cy="50" rx="25" ry="24" fill="${c}" ${st}/><ellipse cx="60" cy="74" rx="19" ry="15" fill="${claro}" ${st}/>
       <path d="M48 28 q6 -12 12 -4 q6 -10 12 4 q-6 4 -12 2 q-6 2 -12 -2z" fill="${fundo}" ${st}/>`;
     rosto = `${olhos(49, 12)}<ellipse cx="53" cy="75" rx="2.6" ry="3.2" fill="${linha}"/><ellipse cx="67" cy="75" rx="2.6" ry="3.2" fill="${linha}"/>
-      <path d="M53 83 q7 4 14 0" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>`;
+      <path class="pet-boca" d="M53 83 q7 4 14 0" fill="none" stroke="${linha}" stroke-width="2" stroke-linecap="round"/>${PET_bocas(60, 81, P)}`;
   } else { // gato
     atras = `<path class="pet-rabo" d="M84 100 q20 -2 16 -24 q-2 -8 -8 -6" fill="none" stroke="${linha}" stroke-width="9" stroke-linecap="round"/><path class="pet-rabo" d="M84 100 q20 -2 16 -24 q-2 -8 -8 -6" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`;
     orelhas = `<g class="pet-orelhas"><path d="M33 46 l3 -30 l22 16z" fill="${c}" ${st}/><path d="M87 46 l-3 -30 l-22 16z" fill="${c}" ${st}/>
       <path d="M38 38 l2 -14 l10 8z" fill="${rosa}"/><path d="M82 38 l-2 -14 l-10 8z" fill="${rosa}"/></g>`;
     cabeca = `<ellipse cx="60" cy="58" rx="31" ry="27" fill="${c}" ${st}/>`;
     rosto = `${frajola ? `<path d="M60 58 q-5 4 -7 9 q-12 1 -14 9 q8 8 21 8 q13 0 21 -8 q-2 -8 -14 -9 q-2 -5 -7 -9z" fill="${claro}"/>` : ''}${olhos(57)}<path d="M57 66 l3 3 l3 -3z" fill="${rosa}" stroke="${linha}" stroke-width="1.2" stroke-linejoin="round"/>
-      <path d="M60 69 v2 M60 71 q-4 4 -7 0 M60 71 q4 4 7 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/>
+      <path class="pet-boca" d="M60 69 v2 M60 71 q-4 4 -7 0 M60 71 q4 4 7 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/>${PET_bocas(60, 70, P)}
       <path d="M34 64 l-12 -2 M34 69 l-12 2 M86 64 l12 -2 M86 69 l12 2" stroke="${escuro ? '#d9d2c8' : linha}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;
   }
-  return `<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="${tipo}">
-    <g class="pet-tudo">${atras}${corpo}<g class="pet-cabeca">${orelhas}${cabeca}${rosto}</g></g></svg>`;
+  const luz = `<ellipse cx="50" cy="${tipo === 'cavalo' ? 40 : 46}" rx="15" ry="9" fill="url(#LUZ)"/>`;
+  return PET_acabamento(`<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="${tipo}">
+    <g class="pet-tudo">${atras}${corpo}<g class="pet-cabeca">${orelhas}${cabeca}${luz}${rosto}</g></g></svg>`, P);
 }
 
 // ---------- Sons (sintetizados) ----------
@@ -304,10 +367,7 @@ export function petCaoFrente(cor, raca) {
   if (M.includes('rugas')) cab += `<path d="M50 42 q10 -4 20 0 M52 47 q8 -3 16 0" fill="none" stroke="${linha}" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>`;
   // olhos
   const oy = 55, odx = 13;
-  const olhos = `<g class="pet-olhos"><ellipse cx="${60 - odx}" cy="${oy}" rx="${5 * og}" ry="${6 * og}" fill="${K.olho}"/><ellipse cx="${60 + odx}" cy="${oy}" rx="${5 * og}" ry="${6 * og}" fill="${K.olho}"/>` +
-    (R.olho ? `<circle cx="${60 - odx}" cy="${oy}" r="${2.2 * og}" fill="#16120f"/><circle cx="${60 + odx}" cy="${oy}" r="${2.2 * og}" fill="#16120f"/>` : '') +
-    `<circle cx="${61.5 - odx}" cy="${oy - 2}" r="${1.7 * og}" fill="${R.olho ? '#fff' : brilho}"/><circle cx="${61.5 + odx}" cy="${oy - 2}" r="${1.7 * og}" fill="${R.olho ? '#fff' : brilho}"/></g>` +
-    `<ellipse cx="40" cy="64" rx="5" ry="3" fill="${rosa}" opacity=".55"/><ellipse cx="80" cy="64" rx="5" ry="3" fill="${rosa}" opacity=".55"/>`;
+  const olhos = PET_olhosFrente({ y: oy, dx: odx, rx: 5.6 * og, ry: 6.6 * og, P: { ...P, olho: R.olho ? '#2a2230' : K.olho }, iris: R.olho || '' });
   // focinho
   const f = { medio: [72, 13, 10, 67, 5], longo: [74, 12, 12, 68, 5], curto: [70, 10, 7, 66, 4.2], chato: [68, 15, 9, 64, 5.6], largo: [72, 17, 11, 67, 5.6] }[R.focinho || 'medio'];
   const corFoc = M.includes('mascara') || M.includes('focinhoEscuro') ? K.escuro : M.includes('husky') || M.includes('listraBranca') ? K.branco : claro;
@@ -315,13 +375,13 @@ export function petCaoFrente(cor, raca) {
   if (M.includes('mascara')) foc += `<ellipse cx="47" cy="${oy}" rx="8" ry="8" fill="${K.escuro}" opacity=".55"/><ellipse cx="73" cy="${oy}" rx="8" ry="8" fill="${K.escuro}" opacity=".55"/>`;
   foc += `<ellipse cx="60" cy="${f[3]}" rx="${f[4]}" ry="${f[4] * 0.72}" fill="${linha === '#0d0b0a' ? '#000' : linha}"/>`;
   const by = f[3] + 3;
-  foc += `<path d="M60 ${by} v4 M54 ${by + 6} q6 4 12 0" fill="none" stroke="${M.includes('mascara') ? '#f3e8da' : linha}" stroke-width="2" stroke-linecap="round"/>`;
-  foc += `<path class="pet-lingua" d="M57 ${by + 7} q3 7 6 0" fill="${rosa}" stroke="${linha}" stroke-width="1.5"/>`;
+  foc += `<g class="pet-boca"><path d="M60 ${by} v4 M54 ${by + 6} q6 4 12 0" fill="none" stroke="${M.includes('mascara') ? '#f3e8da' : linha}" stroke-width="2" stroke-linecap="round"/>`;
+  foc += `<path class="pet-lingua" d="M57 ${by + 7} q3 7 6 0" fill="${rosa}" stroke="${linha}" stroke-width="1.5"/></g>${PET_bocas(60, by + 4, P)}`;
   if (R.focinho === 'chato') foc += `<path d="M44 62 q-3 4 0 8 M76 62 q3 4 0 8" fill="none" stroke="${linha}" stroke-width="1.3" opacity=".55"/>`;
   if (M.includes('laco')) foc += `<path d="M60 30 l-9 -6 v12z M60 30 l9 -6 v12z" fill="#f28aa0" stroke="${linha}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="60" cy="30" r="2.6" fill="#e85d75" stroke="${linha}" stroke-width="1.2"/>`;
   const tam = R.tam || 1, tf = tam !== 1 ? ` style="transform-box:view-box;transform-origin:0 0" transform="translate(60 118) scale(${tam}) translate(-60 -118)"` : '';
-  return `<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="cachorro" data-raca="${raca}">
-    <g class="pet-tudo"><g${tf}>${atras}${corpo}<g class="pet-cabeca">${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' ? '' : orelhas}${cab}${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' ? orelhas : ''}${olhos}${foc}</g></g></g></svg>`;
+  return PET_acabamento(`<svg class="pet-svg" viewBox="0 0 120 124" aria-hidden="true" data-tipo="cachorro" data-raca="${raca}">
+    <g class="pet-tudo"><g${tf}>${atras}${corpo}<g class="pet-cabeca">${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' ? '' : orelhas}${cab}${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' ? orelhas : ''}<ellipse cx="50" cy="44" rx="14" ry="8" fill="url(#LUZ)"/>${olhos}${foc}</g></g></g></svg>`, P);
 }
 export function petCaoLado(cor, raca) {
   const R = petRaca(raca), P = petPaleta('cachorro', cor), { c, claro, fundo, linha, rosa } = P, K = petCaoCores(P, R);
@@ -367,11 +427,11 @@ export function petCaoLado(cor, raca) {
   cab += `<ellipse cx="${f[0]}" cy="${f[1]}" rx="${f[2]}" ry="${f[3]}" fill="${corFoc}" ${st}/><ellipse cx="${f[4]}" cy="${f[5]}" rx="${f[6]}" ry="${f[6] * 0.82}" fill="${linha}"/>`;
   cab += `<path d="${'M' + (f[0] - 1) + ' ' + (f[1] + f[3] - 2)} q4 3 8 0" fill="none" stroke="${linha}" stroke-width="1.8" stroke-linecap="round"/><path class="pet-lingua" d="M${f[0]} ${f[1] + f[3] - 1} q2 7 5 0" fill="${rosa}" stroke="${linha}" stroke-width="1.2"/>`;
   const og = R.olhoG || 1;
-  cab += `<g class="pet-olhos"><ellipse cx="6" cy="-4" rx="${3.9 * og}" ry="${4.6 * og}" fill="${K.olho}"/>${R.olho ? `<circle cx="6.5" cy="-4" r="${1.8 * og}" fill="#16120f"/>` : ''}<circle cx="7.3" cy="-5.6" r="${1.5 * og}" fill="${R.olho ? '#fff' : P.brilho}"/></g><ellipse cx="6" cy="7" rx="4.5" ry="2.6" fill="${rosa}" opacity=".55"/>`;
+  cab += PET_olhoLado(6, -4, 4.8 * og, { ...P, olho: R.olho ? '#2a2230' : K.olho }, R.olho || '') + `<ellipse cx="6" cy="7" rx="4.5" ry="2.6" fill="${rosa}" opacity=".55"/>`;
   if (M.includes('laco')) cab += `<path d="M-2 -18 l-7 -5 v10z M-2 -18 l7 -5 v10z" fill="#f28aa0" stroke="${linha}" stroke-width="1.3"/>`;
   s += `<g class="pl-cabeca"><g style="transform-box:view-box;transform-origin:0 0" transform="translate(${hx.toFixed(1)} ${hy.toFixed(1)})">${R.orelha === 'longa' || R.orelha === 'caida' || R.orelha === 'pompom' || R.orelha === 'botao' || R.orelha === 'rosa' ? cab + ore : ore + cab}</g></g>`;
   const tam = R.tam || 1, tf = tam !== 1 ? ` style="transform-box:view-box;transform-origin:0 0" transform="translate(70 100) scale(${tam}) translate(-70 -100)"` : '';
-  return `<svg class="pet-svg pl" viewBox="0 0 140 110" aria-hidden="true" data-tipo="cachorro" data-raca="${raca}"><g class="pl-tudo"><g${tf}>${s}</g></g></svg>`;
+  return PET_acabamento(`<svg class="pet-svg pl" viewBox="0 0 140 110" aria-hidden="true" data-tipo="cachorro" data-raca="${raca}"><g class="pl-tudo"><g${tf}>${s}</g></g></svg>`, P);
 }
 
 // ---------- De perfil (andando), virado para a direita. viewBox 140×110, patas no y≈100 ----------
@@ -383,8 +443,7 @@ export function petLado(tipo, cor, raca) {
   const pata = P.frajola ? claro : c;
   const perna = (cls, x, top, len, w, cor2, casco) => `<g class="pl-perna ${cls}"><rect x="${x - w / 2}" y="${top}" width="${w}" height="${len}" rx="${w / 2}" fill="${cor2}" ${st}/>` +
     (casco ? `<rect x="${x - w / 2 - 0.5}" y="${top + len - 6}" width="${w + 1}" height="7" rx="2" fill="${casco}" ${st}/>` : `<ellipse cx="${x + 1.5}" cy="${top + len - 1}" rx="${w / 2 + 2}" ry="3.6" fill="${cls === 'p3' || cls === 'p4' ? pata : fundo}" ${st}/>`) + '</g>';
-  const olhoLado = (x, y, r = 4.6) => `<g class="pet-olhos"><ellipse cx="${x}" cy="${y}" rx="${r * 0.85}" ry="${r}" fill="${olho}"/>` +
-    (P.gatoPreto ? `<ellipse cx="${x}" cy="${y}" rx="1.2" ry="${r * 0.8}" fill="#120f0e"/>` : '') + `<circle cx="${x + 1.3}" cy="${y - 1.6}" r="1.5" fill="${brilho}"/></g>`;
+  const olhoLado = (x, y, r = 4.6) => PET_olhoLado(x, y, r * 1.08, P);
   const bochecha = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="4.5" ry="2.6" fill="${rosa}" opacity=".55"/>`;
   let s = '';
   if (tipo === 'cachorro') {
@@ -433,7 +492,7 @@ export function petLado(tipo, cor, raca) {
         <path d="M119 52 l3 2 l-3 2z" fill="${rosa}" stroke="${linha}" stroke-width="1"/><path d="M118 58 q2 2 4 0" fill="none" stroke="${linha}" stroke-width="1.4" stroke-linecap="round"/>
         <path d="M116 56 l12 -2 M116 58 l12 2" stroke="${P.escuro ? '#d9d2c8' : linha}" stroke-width="1.2" opacity=".7"/>${olhoLado(110, 46)}${bochecha(108, 57)}</g>`;
   }
-  return `<svg class="pet-svg pl" viewBox="0 0 140 110" aria-hidden="true" data-tipo="${tipo}"><g class="pl-tudo">${s}</g></svg>`;
+  return PET_acabamento(`<svg class="pet-svg pl" viewBox="0 0 140 110" aria-hidden="true" data-tipo="${tipo}"><g class="pl-tudo">${s}</g></svg>`, P);
 }
 
 // ---------- Móveis, brinquedos e comidas ----------
@@ -832,8 +891,8 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
   let olhar = null, gestoAte = 0, esfrega = { d: 0, t: 0, ate: 0 }, ultimoToque = 0, falaAte = 0;
   let mouse = null, jogo = null, editando = false, itensEl = PET_CENA.itensEl;
   let amigo = null, sobreposto = 0, bal = 0, balV = 0, arrasto = { vx: 0, vy: 0, t: 0 }, seguradoEm = 0, mexeuEm = 0, somArrasto = 0, giro = 0, girando = false, somCaiu = false, poeiraAte = 0, passoAte = 0;
-  el.innerHTML = '<span class="pet-sombra" aria-hidden="true"></span><span class="pet-frente"></span><span class="pet-lado"></span><span class="pet-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span><span class="pet-balao" aria-hidden="true"></span>';
-  const $f = el.querySelector('.pet-frente'), $l = el.querySelector('.pet-lado'), $balao = el.querySelector('.pet-balao');
+  el.innerHTML = '<span class="pet-sombra" aria-hidden="true"></span><span class="pet-frente"></span><span class="pet-lado"></span><span class="pet-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span><span class="pet-balao" aria-hidden="true"></span><span class="pet-estado" aria-hidden="true"></span>';
+  const $f = el.querySelector('.pet-frente'), $l = el.querySelector('.pet-lado'), $balao = el.querySelector('.pet-balao'), $estado = el.querySelector('.pet-estado');
   const voa = () => cfg.tipo === 'passaro';
   // Medidas guardadas: ler o layout a cada quadro deixava tudo mais pesado no celular.
   let medW = 0, medH = 0, chaoTop = 0, medAte = 0;
@@ -1231,7 +1290,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     mais('a', -dt * 0.025);
     if (agora() > humorTick) {
       humorTick = agora() + 1000; const h = humor();
-      if (h !== humorAtual) { humorAtual = h; el.dataset.humor = h; }
+      if (h !== humorAtual || !el.dataset.humor) { humorAtual = h; el.dataset.humor = h; $estado.innerHTML = petEstadoIcone(h); }
       if (Math.random() < 0.1) try { localStorage.setItem(chaveHumor, JSON.stringify({ e: Math.round(energia), a: Math.round(alegria), t: Date.now() })); } catch {}
     }
     if (!voa()) { // agacha para passar dentro do túnel
@@ -1304,6 +1363,9 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
     mais('a', regiao === 'rabo' ? -2 : regiao === 'abraco' ? 14 : 8);
     if (cfg.som && (regiao === 'rabo' || Math.random() < 0.55)) setTimeout(() => petEfeito(dormia ? 'acordar' : regiao === 'abraco' ? 'abraco' : regiao === 'rabo' ? 'rabo' : 'carinho', { vol: 0.8 }), 120);
     if (dormia) { setModo('parado', 1500); animarParado('acorda'); return; }
+    // responde de acordo com o estado: fome pede comida, sono avisa, carência pede companhia
+    const pedido = { faminto: () => balao('fome'), sonolento: () => balao('', 'Tô com soninho…', 2600), carente: () => balao('', 'Fica mais um pouquinho comigo?', 2800), entediado: () => balao('', 'Bora brincar?', 2400) }[humorAtual];
+    if (pedido && regiao !== 'abraco' && Math.random() < 0.45) setTimeout(pedido, 1000);
     if (regiao !== 'cafune' || Math.random() < 0.7) { if (animarParado(regiao, 400)) { if (regiao !== 'rabo') petCoracoes(el, regiao === 'abraco' ? 12 : 5); navigator.vibrate?.(10); if (cfg.som && Math.random() < 0.5) petSom(cfg.tipo); return; } }
     if (cfg.som) petSom(cfg.tipo);
     setModo('parado', 2600);
