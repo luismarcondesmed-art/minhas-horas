@@ -1,14 +1,14 @@
 {
   "name": "Minhas Horas — controle de tempo e horas extras",
   "short_name": "Minhas Horas",
-  "description": "Cronometre seu trabalho em casa e acompanhe jornada, horas extras e saldo de horas.",
+  "description": "Cronometre seu trabalho em casa e acompanhe suas horas extras.",
   "lang": "pt-BR",
   "start_url": "./#hoje",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f3f5f9",
-  "theme_color": "#2f6bff",
+  "background_color": "#fcfbfe",
+  "theme_color": "#5b3db0",
   "icons": [
     {
       "src": "icons/icon-192.png",

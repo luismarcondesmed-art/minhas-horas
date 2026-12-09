@@ -22,7 +22,7 @@ function measure(s, size, font) {
   } catch { return String(s).length * size * (font === 'B' ? 0.52 : 0.47); }
 }
 const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(' ');
-const INK = '#221c18', MUTED = '#8a7f76', LINE = '#ddd5cc', ACCENT = '#7b4a2b', EXTRA = '#b0532c', SOFT = '#f7f4f0';
+const INK = '#1e1a29', MUTED = '#625a72', LINE = '#ddd6ea', ACCENT = '#5b3db0', EXTRA = '#a8326a', SOFT = '#f4f1fa';
 
 class Doc {
   constructor() { this.pages = []; this.add(); }

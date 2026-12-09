@@ -21,7 +21,8 @@ const I = {
 const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const ORDEM = [1, 2, 3, 4, 5, 6, 0];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const CORES = ['#7b4a2b', '#b0532c', '#c08a2e', '#4d7a46', '#2f7f7a', '#3f6b8a', '#5b5f9e', '#8a5a9e', '#a8436b', '#9c7a5b', '#6b6159', '#3d3530'];
+const CORES = ['#6a4fc4', '#a8326a', '#c0563a', '#c08a2e', '#4f8a4a', '#2f8580', '#3f74a8', '#5d64b8', '#9a5ab8', '#c2508a', '#8a6f5b', '#5f5873'];
+const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -55,7 +56,7 @@ const dayLabel = (iso) => { const d = parseISO(iso), h = hojeISO(), ontem = toIS
 function aplicarTema() {
   const t = prefs.tema || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = t;
-  $('meta[name=theme-color]').content = t === 'dark' ? '#211d2a' : '#ffffff';
+  $('meta[name=theme-color]').content = t === 'dark' ? '#211d2a' : '#fcfbfe';
   $('#btnTema').innerHTML = t === 'dark' ? I.sun : I.moon;
   $('#btnTema').title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
 }
@@ -225,8 +226,10 @@ function drawCant() {
   }
   $('#dlgCant').innerHTML = `
     <div class="dlg-h"><h2 id="cantTit">Cantinho ${p.nome ? 'de ' + esc(p.nome) : 'do bichinho'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
-    ${mundo ? `<div class="humor"><span>Humor: <b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b></span><span class="hb" title="Energia">Energia <i><b style="width:${Math.round(mundo.energia)}%"></b></i></span><span class="hb" title="Alegria">Alegria <i><b style="width:${Math.round(mundo.alegria)}%"></b></i></span></div>` : ''}
-    <div class="barriga"><span>Barriguinha</span><div class="bb"><i style="width:${bar}%" class="${bar < 30 ? 'fome' : ''}"></i></div><small>${bar < 30 ? `${esc(nm)} está com fome!` : bar < 70 ? 'dá para um lanchinho' : 'cheia'}</small></div>
+    <div class="cstat">${mundo ? `<p class="hum">Humor: <b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b></p>
+      <span>Energia</span><div class="bb"><i style="width:${Math.round(mundo.energia)}%"></i></div><small>${Math.round(mundo.energia)}%</small>
+      <span>Alegria</span><div class="bb"><i style="width:${Math.round(mundo.alegria)}%"></i></div><small>${Math.round(mundo.alegria)}%</small>` : ''}
+      <span>Barriguinha</span><div class="bb"><i style="width:${bar}%" class="${bar < 30 ? 'fome' : 'ok'}"></i></div><small>${bar < 30 ? `${esc(nm)} está com fome!` : bar < 70 ? 'dá para um lanchinho' : 'cheia'}</small></div>
     ${(() => { const g = mundo?.gordura() ?? 0; return g > 0.05 ? `<p class="note cant-peso">${g > 0.7 ? 'Bem gordinho! Fica mais lento e volta ao normal aos poucos sem comer.' : g > 0.35 ? 'Ficou fofinho de tanto comer.' : 'Um pouquinho mais redondo depois do lanche.'}</p>` : ''; })()}
     <div class="dlg-tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" data-ct="${k}" aria-selected="${cantTab === k}">${l}</button>`).join('')}</div>
     <div class="dlg-b">${corpo}</div>`;
@@ -426,7 +429,7 @@ async function parar() {
 /* ---------- Linhas e edição (as duas abas) ---------- */
 function rowHTML(e) {
   const nm = catName(e.categoriaId), virou = hm2min(e.fim) < hm2min(e.inicio);
-  return `<div class="row" data-id="${esc(e.id)}" tabindex="0" aria-expanded="${openId === e.id}">
+  return `<div class="row" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${openId === e.id}">
       <span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Sem descrição')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
       <span class="h">${esc(e.inicio)} – ${esc(e.fim)}${virou ? ' (+1)' : ''}${e.pausaMin ? ` · pausa ${fmtH(e.pausaMin)}` : ''}</span>
       <span class="m">${fmtH(entryMinutes(e))}</span>
@@ -488,12 +491,15 @@ function perLabel() {
   const f = (d) => `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
   return `${f(a)} – ${f(b)} ${b.getFullYear()}`;
 }
+function perCurto() {
+  const a = parseISO(periodRange(per.mode, per.ref)[0]);
+  return per.mode === 'ano' ? `em ${a.getFullYear()}` : per.mode === 'mes' ? `em ${MESES[a.getMonth()]}` : 'na semana';
+}
 function renderHist() {
   const s = data.settings, [ini, fim] = periodRange(per.mode, per.ref), r = rangeSummary(data.entries, ini, fim, s);
   const ql = q.toLowerCase();
-  const quarta = s.heRemunerada && s.valorHora
-    ? `<div class="stat"><div class="l">Valor das extras</div><div class="v">${fmtBRL(r.valorExtra)}</div><div class="s">${s.pctHE}% úteis · ${s.pctHEFolga}% folgas</div></div>`
-    : `<div class="stat"><div class="l">Dias trabalhados</div><div class="v">${r.diasTrabalhados}</div><div class="s">${r.list.length} registros</div></div>`;
+  const nReg = r.list.length, extraMini = `<span><b>${r.diasTrabalhados}</b> ${r.diasTrabalhados === 1 ? 'dia' : 'dias'} · ${nReg} ${nReg === 1 ? 'registro' : 'registros'}</span>`
+    + (s.heRemunerada && s.valorHora ? `<span title="${s.pctHE}% em dias úteis · ${s.pctHEFolga}% em folgas">valor <b>${fmtBRL(r.valorExtra)}</b></span>` : '');
   let corpo = '';
   const cj = !!s.controleJornada;
   if (per.mode === 'ano' && !cj) {
@@ -524,16 +530,13 @@ function renderHist() {
     <div class="hbar">
       <div class="seg" role="group" aria-label="Período">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, l]) => `<button data-mode="${k}" aria-pressed="${per.mode === k}">${l}</button>`).join('')}</div>
       <div class="nav"><button class="icon" id="prev" aria-label="Anterior">${I.left}</button><span class="lbl">${perLabel()}</span><button class="icon" id="next" aria-label="Próximo">${I.right}</button></div>
-      <div class="hact"><button class="btn" id="addH">${PLUS}Adicionar</button><button class="btn pri" id="exp">Exportar PDF</button></div>
+      <div class="hact"><button class="btn" id="addH">${PLUS}Adicionar</button><button class="btn" id="exp">${DL}Exportar PDF</button></div>
     </div>
-    <div class="stats">${cj ? `
-      <div class="stat"><div class="l">Trabalhadas</div><div class="v">${fmtH(r.totalMin)}</div><div class="s">de ${fmtH(r.esperadoMin)} previstas</div></div>
-      <div class="stat x"><div class="l">Horas extras</div><div class="v">${fmtH(r.extraMin)}</div><div class="s">${fmtH(r.extraFolgaMin)} em folgas</div></div>
-      <div class="stat ${r.saldoMin < 0 ? 'neg' : 'pos'}"><div class="l">Saldo até hoje</div><div class="v">${r.saldoMin > 0 ? '+' : r.saldoMin < 0 ? '−' : ''}${fmtH(Math.abs(r.saldoMin))}</div><div class="s">trabalhado − previsto</div></div>` : `
-      <div class="stat x"><div class="l">Horas extras</div><div class="v">${fmtH(r.extraMin)}</div><div class="s">${r.list.length} registros</div></div>
-      <div class="stat"><div class="l">Em dias úteis</div><div class="v">${fmtH(r.extraUtilMin)}</div><div class="s">segunda a sexta</div></div>
-      <div class="stat"><div class="l">Em folgas e feriados</div><div class="v">${fmtH(r.extraFolgaMin)}</div><div class="s">fins de semana e feriados</div></div>`}
-      ${quarta}
+    <div class="resumo">${cj ? `
+      <div class="stat"><div class="l">Trabalhadas ${esc(perCurto())}</div><div class="v">${fmtH(r.totalMin)}</div></div>
+      <div class="mini"><span>de <b>${fmtH(r.esperadoMin)}</b> previstas</span><span class="xt"><b>${fmtH(r.extraMin)}</b> extras</span><span>saldo <b class="${r.saldoMin < 0 ? 'neg' : ''}">${r.saldoMin > 0 ? '+' : r.saldoMin < 0 ? '−' : ''}${fmtH(Math.abs(r.saldoMin))}</b></span>${extraMini}</div>` : `
+      <div class="stat x"><div class="l">Horas extras ${esc(perCurto())}</div><div class="v">${fmtH(r.extraMin)}</div></div>
+      <div class="mini"><span><b>${fmtH(r.extraUtilMin)}</b> em dias úteis</span><span><b>${fmtH(r.extraFolgaMin)}</b> em folgas e feriados</span>${extraMini}</div>`}
     </div>
     ${porAtividade(r)}
     ${corpo}`;
@@ -541,6 +544,7 @@ function renderHist() {
   $('#prev').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, -1); fechar(); };
   $('#next').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, 1); fechar(); };
   $('#exp').onclick = exportar;
+  const pd = $('#pa'); if (pd) pd.ontoggle = () => { prefs.paAberto = pd.open; savePrefs(); };
   $('#addH').onclick = () => { const [a, b] = periodRange(per.mode, per.ref), h = hojeISO(); abrirNovo(h >= a && h <= b ? h : a); };
   $('#vHist').querySelectorAll('tr[data-m]').forEach((tr) => tr.onclick = () => { per = { mode: 'mes', ref: tr.dataset.m + '-01' }; prefs.per = 'mes'; savePrefs(); renderHist(); });
   const qi = $('#q'); if (qi) qi.oninput = () => { q = qi.value; const pos = qi.selectionStart; renderHist(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -548,9 +552,9 @@ function renderHist() {
 function porAtividade(r) {
   if (!r.list.length) return '';
   const pa = {}; for (const e of r.list) { const k = e.categoriaId || ''; pa[k] = (pa[k] || 0) + entryMinutes(e); }
-  const max = Math.max(...Object.values(pa));
-  return `<div class="pa"><div class="pa-h">Por atividade</div>${Object.entries(pa).sort((a, b) => b[1] - a[1]).map(([k, m]) =>
-    `<div class="pa-r"><span class="pa-n"><i style="background:${esc(catColor(k))}"></i>${esc(catName(k) || 'Sem atividade')}</span><span class="pa-b"><i style="width:${(m / max) * 100}%;background:${esc(catColor(k))}"></i></span><span class="pa-v">${fmtH(m)}</span><span class="pa-p">${Math.round((m / (r.totalMin || 1)) * 100)}%</span></div>`).join('')}</div>`;
+  const ord = Object.entries(pa).sort((a, b) => b[1] - a[1]), max = Math.max(...Object.values(pa)), tot = r.totalMin || 1;
+  return `<details class="pa" id="pa" ${prefs.paAberto ? 'open' : ''}><summary><span>Por atividade</span><span class="pa-mix" aria-hidden="true">${ord.map(([k, m]) => `<i style="width:${(m / tot) * 100}%;background:${esc(catColor(k))}"></i>`).join('')}</span>${I.down}</summary>${ord.map(([k, m]) =>
+    `<div class="pa-r"><span class="pa-n"><i style="background:${esc(catColor(k))}"></i>${esc(catName(k) || 'Sem atividade')}</span><span class="pa-b"><i style="width:${(m / max) * 100}%;background:${esc(catColor(k))}"></i></span><span class="pa-v">${fmtH(m)}</span><span class="pa-p">${Math.round((m / tot) * 100)}%</span></div>`).join('')}</details>`;
 }
 function exportar() {
   const [ini, fim] = periodRange(per.mode, per.ref);
