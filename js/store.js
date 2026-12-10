@@ -16,6 +16,7 @@ function clean(e) {
     pausaMin: Number(e.pausaMin) || 0,
     categoriaId: e.categoriaId || '',
     descricao: e.descricao || '',
+    ...(e.tipo === 'periodo' ? { tipo: 'periodo', ate: e.ate || e.data, minutos: Math.max(0, Math.round(Number(e.minutos) || 0)) } : {}),
   };
 }
 

@@ -68,6 +68,7 @@ export function holidayName(iso, settings) {
 
 // Minutos líquidos de um registro (vira a meia-noite se fim < início; conta no dia de início).
 export function entryMinutes(e) {
+  if (e.minutos != null) return Math.max(0, Math.round(Number(e.minutos) || 0)); // total lançado de um período
   const ini = hm2min(e.inicio); let fim = hm2min(e.fim);
   if (fim < ini) fim += 1440; // fim igual ao início = 0 minutos
   return Math.max(0, fim - ini - (Number(e.pausaMin) || 0));
@@ -130,7 +131,44 @@ export function monthSummary(entries, y, m, settings = DEFAULT_SETTINGS, hoje = 
   return r;
 }
 
+// Lançamento de um total de horas num período (ex.: 100h entre janeiro e junho).
+// Vira uma parte por mês, proporcional aos dias úteis de cada mês dentro do período,
+// datada no primeiro dia útil daquele trecho. Sem dias úteis, divide pelos dias corridos.
+export const ehUtil = (iso, settings) => { const w = parseISO(iso).getDay(); return w > 0 && w < 6 && !holidayName(iso, settings); };
+export function partesPeriodo(e, settings) {
+  const de = e.data, ate = e.ate && e.ate >= e.data ? e.ate : e.data, total = Math.max(0, Math.round(Number(e.minutos) || 0));
+  const meses = [];
+  for (let d = parseISO(de); toISO(d) <= ate; d.setDate(d.getDate() + 1)) {
+    const iso = toISO(d), k = iso.slice(0, 7); let m = meses.at(-1);
+    if (!m || m.k !== k) meses.push((m = { k, ini: iso, fim: iso, uteis: 0, dias: 0, primUtil: null }));
+    m.fim = iso; m.dias++; if (ehUtil(iso, settings)) { m.uteis++; m.primUtil ||= iso; }
+  }
+  const porUtil = meses.some((m) => m.uteis), peso = (m) => (porUtil ? m.uteis : m.dias), soma = meses.reduce((a, m) => a + peso(m), 0) || 1;
+  let usado = 0;
+  return meses.filter((m) => peso(m) > 0).map((m, i, l) => {
+    const min = i === l.length - 1 ? total - usado : Math.round((total * peso(m)) / soma); usado += min;
+    return { ...m, data: (porUtil && m.primUtil) || m.ini, minutos: min };
+  });
+}
+export function expandirPeriodos(entries, settings) {
+  const out = [];
+  for (const e of entries) {
+    if (e.tipo !== 'periodo') { out.push(e); continue; }
+    const ps = partesPeriodo(e, settings);
+    ps.forEach((p, i) => out.push({ ...e, id: `${e.id}~${p.k}`, origem: e.id, de: e.data, data: p.data, minutos: p.minutos, inicio: '—', fim: '—', pausaMin: 0, parte: i + 1, partes: ps.length, trecho: [p.ini, p.fim] }));
+  }
+  return out;
+}
+// "100", "100,5", "100:30", "100h30", "2h" → minutos
+export function horasParaMin(txt) {
+  const t = String(txt || '').trim().toLowerCase().replace(/\s+/g, '');
+  let m = t.match(/^(\d+)(?:[:h](\d{1,2})?)?(?:m(?:in)?)?$/); if (m) return Number(m[1]) * 60 + Number(m[2] || 0);
+  m = t.match(/^(\d+)[.,](\d+)h?$/); if (m) return Math.round(Number(`${m[1]}.${m[2]}`) * 60);
+  return 0;
+}
+
 export function overlaps(a, b) {
+  if (a.minutos != null || b.minutos != null) return false;
   const abs = (e) => { const d0 = parseISO(e.data).getTime() / 60000; const i = d0 + hm2min(e.inicio);
     let f = d0 + hm2min(e.fim); if (f < i) f += 1440; return [i, f]; };
   const [ai, af] = abs(a), [bi, bf] = abs(b);
