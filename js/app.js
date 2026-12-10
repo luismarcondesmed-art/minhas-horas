@@ -1,7 +1,7 @@
 import {
   DEFAULT_SETTINGS, toISO, parseISO, hm2min, fmtH, fmtBRL, holidayName, entryMinutes, expectedMin, expectedDow,
   turnosDoDia, spanMin, daySummary, overlaps, catById, toCSV, parseCSV, normDate, normTime,
-  periodRange, shiftPeriod, rangeSummary,
+  periodRange, shiftPeriod, rangeSummary, partesPeriodo, expandirPeriodos, horasParaMin,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
 import { PET_TIPOS, PET_CORES, PET_GATOS, PET_RACAS, PET_HUMOR_NOME, petComandosDe, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld, petEstadoIcone } from './pet.js';
@@ -33,7 +33,7 @@ let prefs = {}; try { prefs = JSON.parse(localStorage.getItem('horas-casa:prefs'
 const savePrefs = () => { try { localStorage.setItem('horas-casa:prefs', JSON.stringify(prefs)); } catch { /* ok */ } };
 
 let store = null;
-let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null };
+let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null }, brutos = [];
 let tab = prefs.tab === 'hist' ? 'hist' : 'reg';
 let per = { mode: ['semana', 'mes', 'ano'].includes(prefs.per) ? prefs.per : 'mes', ref: toISO(new Date()) };
 let openId = null, draft = null, q = '', pending = false;
@@ -82,7 +82,7 @@ async function boot() {
     } else store = createLocalStore();
   }
   bindGlobal();
-  store.subscribe((d) => { data = d; renderAll(); });
+  store.subscribe((d) => { brutos = d.entries || []; data = { ...d, entries: expandirPeriodos(brutos, d.settings) }; renderAll(); });
   setInterval(tick, 1000);
 }
 
@@ -189,7 +189,8 @@ async function savePet(patch) { await store.saveSettings({ ...data.settings, pet
 // ---------- Cantinho do bichinho ----------
 const icoItem = (d) => (d.frenteSvg ? `<span class="ico-dupla">${d.svg}${d.frenteSvg}</span>` : d.svg);
 let cantTab = 'comida';
-function abrirCant(tab) { if (tab) cantTab = tab; drawCant(); const d = $('#dlgCant'); if (!d.open) d.showModal(); }
+// O cantinho abre como um painel pequeno no alto da tela, sem escurecer o fundo, para os bichinhos continuarem à vista.
+function abrirCant(tab) { if (tab) cantTab = tab; drawCant(); const d = $('#dlgCant'); if (!d.open) d.show(); }
 function drawCant() {
   const p = petCfg(), nm = p.nome || (PET_TIPOS.find(([k]) => k === p.tipo) || [, 'bichinho'])[1].toLowerCase();
   const bar = Math.round(mundo?.barriga() ?? 100);
@@ -226,16 +227,18 @@ function drawCant() {
   }
   $('#dlgCant').innerHTML = `
     <div class="dlg-h"><h2 id="cantTit">Cantinho ${p.nome ? 'de ' + esc(p.nome) : 'do bichinho'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
-    <div class="cstat">${mundo ? `<p class="hum">Humor: <b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b> <span class="hum-ic">${petEstadoIcone(mundo.humor)}</span></p>
-      <span>Energia</span><div class="bb"><i style="width:${Math.round(mundo.energia)}%"></i></div><small>${Math.round(mundo.energia)}%</small>
-      <span>Alegria</span><div class="bb"><i style="width:${Math.round(mundo.alegria)}%"></i></div><small>${Math.round(mundo.alegria)}%</small>` : ''}
-      <span>Barriguinha</span><div class="bb"><i style="width:${bar}%" class="${bar < 30 ? 'fome' : 'ok'}"></i></div><small>${bar < 30 ? `${esc(nm)} está com fome!` : bar < 70 ? 'dá para um lanchinho' : 'cheia'}</small></div>
+    <div class="cstat2">${mundo ? `<span class="hum"><span class="hum-ic">${petEstadoIcone(mundo.humor)}</span><b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b></span>
+      <span class="mini" title="Energia: ${Math.round(mundo.energia)}%">Energia<i><b style="width:${Math.round(mundo.energia)}%"></b></i></span>
+      <span class="mini" title="Alegria: ${Math.round(mundo.alegria)}%">Alegria<i><b style="width:${Math.round(mundo.alegria)}%"></b></i></span>` : ''}
+      <span class="mini${bar < 30 ? ' fome' : ''}" title="Barriguinha: ${bar < 30 ? 'com fome' : bar < 70 ? 'dá para um lanchinho' : 'cheia'}">${bar < 30 ? 'Fome!' : 'Barriga'}<i><b style="width:${bar}%"></b></i></span></div>
     ${(() => { const g = mundo?.gordura() ?? 0; return g > 0.05 ? `<p class="note cant-peso">${g > 0.7 ? 'Bem gordinho! Fica mais lento e volta ao normal aos poucos sem comer.' : g > 0.35 ? 'Ficou fofinho de tanto comer.' : 'Um pouquinho mais redondo depois do lanche.'}</p>` : ''; })()}
     <div class="dlg-tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" data-ct="${k}" aria-selected="${cantTab === k}">${l}</button>`).join('')}</div>
     <div class="dlg-b">${corpo}</div>`;
 }
 function bindCant() {
   const d = $('#dlgCant');
+  document.addEventListener('pointerdown', (e) => { if (d.open && !d.contains(e.target) && !e.target.closest('#btnCant, .pet, .pet-piso, .pet-bola, .pet-bolha, .toast, dialog[open]')) d.close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open && !document.querySelector('dialog[open]:modal')) d.close(); });
   d.addEventListener('click', async (e) => {
     if (e.target === d || e.target.closest('[data-close]')) return d.close();
     const t = e.target.closest('[data-ct]'); if (t) { cantTab = t.dataset.ct; return drawCant(); }
@@ -357,7 +360,8 @@ function renderReg() {
       ${p ? `<button class="ghost" id="tPause">${p.pausadoEm ? 'Continuar' : 'Pausar'}</button>` : ''}
       <button class="go ${p ? 'stop' : ''}" id="tGo">${p ? 'Parar e salvar' : 'Iniciar cronômetro'}</button>
     </div>
-    <div class="manual"><button class="addbig" id="add">${PLUS}<span><b>Adicionar horário manualmente</b><small>Esqueceu de ligar o cronômetro? Lance o início e o fim aqui.</small></span></button></div>
+    <div class="manual"><button class="addbig" id="add">${PLUS}<span><b>Adicionar horário manualmente</b><small>Esqueceu de ligar o cronômetro? Lance o início e o fim aqui.</small></span></button>
+      <button class="add addper" id="addPer">Ou lance um total de horas de um período (ex.: 100h de janeiro a junho)</button></div>
     <section class="today">
       <div class="today-h"><h2>Hoje</h2><span class="tot" id="totHoje"></span></div>
       <div class="meter" id="meter"></div><div class="meter-l" id="meterL"></div>
@@ -377,6 +381,7 @@ function renderReg() {
   if ($('#tPause')) $('#tPause').onclick = async () => { const q0 = data.ponto;
     await store.savePonto(q0.pausadoEm ? { ...q0, pausaMs: (q0.pausaMs || 0) + (Date.now() - q0.pausadoEm), pausadoEm: null } : { ...q0, pausadoEm: Date.now() }); };
   $('#add').onclick = () => abrirNovo(hoje);
+  $('#addPer').onclick = () => abrirNovo(hoje, 'periodo');
   if ($('#migSim')) { $('#migSim').onclick = migrar; $('#migNao').onclick = () => { prefs.migrado = true; savePrefs(); renderAll(); }; }
   tick();
 }
@@ -427,7 +432,17 @@ async function parar() {
 }
 
 /* ---------- Linhas e edição (as duas abas) ---------- */
+const brData = (iso) => iso.split('-').reverse().join('/');
+const minParaTxt = (m) => (m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : String(m / 60));
 function rowHTML(e) {
+  if (e.origem) {
+    const nm = catName(e.categoriaId), aberto = openId === e.id && draft;
+    return `<div class="row periodo" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${!!aberto}">
+      <span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Total lançado de um período')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
+      <span class="h">Período ${esc(brData(e.de))} a ${esc(brData(e.ate))}${e.partes > 1 ? ` · parte ${e.parte} de ${e.partes}` : ''}</span>
+      <span class="m">${fmtH(entryMinutes(e))}</span>
+    </div>${aberto ? editPeriodoHTML(draft) : ''}`;
+  }
   const nm = catName(e.categoriaId), virou = hm2min(e.fim) < hm2min(e.inicio);
   return `<div class="row" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${openId === e.id}">
       <span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Sem descrição')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
@@ -451,13 +466,26 @@ function editHTML(d, isNew) {
         : `<button class="btn dan" data-x="del">Excluir</button><button class="btn" data-x="again">Continuar agora</button><button class="btn pri" data-x="close">Fechar</button>`}
     </div></div>`;
 }
+function editPeriodoHTML(d) {
+  const cats = data.settings.categorias || [], ps = partesPeriodo(d, data.settings);
+  return `<div class="edit" data-edit="${esc(d.id)}">
+    <div class="f w2"><label>Descrição</label><input class="line" data-k="descricao" value="${esc(d.descricao || '')}" placeholder="Ex.: horas extras do 1º semestre"></div>
+    <div class="f w2"><label>Atividade</label><select class="line" data-k="categoriaId"><option value="">Sem atividade</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === d.categoriaId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
+    <div class="f"><label>De</label><input class="line" type="date" data-k="data" value="${esc(d.data)}"></div>
+    <div class="f"><label>Até</label><input class="line" type="date" data-k="ate" value="${esc(d.ate)}"></div>
+    <div class="f"><label>Total de horas</label><input class="line" data-k="horas" inputmode="decimal" value="${esc(minParaTxt(d.minutos || 0))}" placeholder="Ex.: 100 ou 12:30"></div>
+    <div class="ft">
+      <span class="info"><b>${fmtH(d.minutos || 0)}</b> divididas em ${ps.length} ${ps.length === 1 ? 'mês' : 'meses'} · salvo automaticamente</span>
+      <button class="btn dan" data-x="del">Excluir o lançamento</button><button class="btn pri" data-x="close">Fechar</button>
+    </div></div>`;
+}
 const fechar = () => { openId = null; draft = null; renderAll(); };
 async function onListClick(e) {
   const x = e.target.closest('[data-x]');
   if (x) {
     const act = x.dataset.x;
     if (act === 'cancel' || act === 'close') return fechar();
-    if (act === 'del') { const c = data.entries.find((y) => y.id === draft.id); openId = null; draft = null;
+    if (act === 'del') { const c = brutos.find((y) => y.id === draft.id); openId = null; draft = null; if (!c) return renderAll();
       await store.deleteEntry(c.id); toast('Registro excluído', 'Desfazer', () => store.saveEntry(c)); return; }
     if (act === 'again') { const d = draft; openId = null; draft = null; if (data.ponto) await parar(); await iniciar(d.descricao, d.categoriaId); setTab('reg'); return; }
   }
@@ -465,7 +493,8 @@ async function onListClick(e) {
   const row = e.target.closest('.row[data-id]');
   if (row && !e.target.closest('.edit')) {
     const id = row.dataset.id;
-    if (openId === id) { openId = null; draft = null; } else { openId = id; draft = { ...data.entries.find((y) => y.id === id) }; }
+    const v = data.entries.find((y) => y.id === id);
+    if (openId === id) { openId = null; draft = null; } else { openId = id; draft = v?.origem ? { ...brutos.find((y) => y.id === v.origem) } : { ...v }; }
     renderAll();
   }
 }
@@ -474,10 +503,15 @@ function bindList(el) {
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.row[data-id]')) e.target.click();
     if (e.key === 'Escape' && openId) fechar(); });
   el.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k || !draft || !e.target.closest('.edit')) return;
-    draft[k] = k === 'pausaMin' ? Number(e.target.value) || 0 : e.target.value;
+    if (k === 'horas') draft.minutos = horasParaMin(e.target.value); else draft[k] = k === 'pausaMin' ? Number(e.target.value) || 0 : e.target.value;
     const b = e.target.closest('.edit').querySelector('.info b'); if (b) b.textContent = fmtH(entryMinutes(draft)); });
   el.addEventListener('change', async (e) => {
     if (!e.target.dataset.k || !draft || openId === 'new' || !e.target.closest('.edit')) return;
+    if (draft.tipo === 'periodo') {
+      if (!draft.data || !draft.ate || draft.ate < draft.data) return toast('A data final precisa ser depois da inicial.');
+      if (!draft.minutos) return toast('Informe o total de horas, ex.: 100 ou 12:30.');
+      await store.saveEntry(draft); openId = `${draft.id}~${partesPeriodo(draft, data.settings)[0]?.k}`; return;
+    }
     if (!draft.data || !draft.inicio || !draft.fim || !entryMinutes(draft)) return toast('O fim precisa ser depois do início.');
     await store.saveEntry(draft);
   });
@@ -565,23 +599,57 @@ function exportar() {
 
 /* ---------- Pop-up: adicionar horário ---------- */
 let nv = null;
-function abrirNovo(iso = hojeISO()) {
+function abrirNovo(iso = hojeISO(), modo = 'horario') {
   const ts = turnosDoDia(parseISO(iso).getDay(), data.settings);
   const ult = data.entries.filter((e) => e.data === iso).sort((a, b) => b.fim.localeCompare(a.fim))[0];
   const inicio = ult?.fim || ts[0]?.inicio || '08:00';
   const fim = iso === hojeISO() && nowHM() > inicio ? nowHM() : ts.find((t) => t.fim > inicio)?.fim || '17:00';
-  nv = { id: newId(), data: iso, inicio, fim, pausaMin: 0, categoriaId: prefs.catId || '', descricao: '' };
+  const y = new Date().getFullYear();
+  nv = { id: newId(), data: iso, inicio, fim, pausaMin: 0, categoriaId: prefs.catId || '', descricao: '', modo, pde: nv?.pde || `${y}-01-01`, pate: nv?.pate || `${y}-06-30`, horas: '' };
   drawNovo(); const d = $('#dlgNovo'); if (!d.open) d.showModal();
 }
 function nvInfo() {
   const min = entryMinutes(nv), conf = data.entries.filter((x) => nv.data && nv.inicio && nv.fim && overlaps(x, nv));
   return `<b>${min ? fmtH(min) : '0h00'}</b> trabalhadas${hm2min(nv.fim) < hm2min(nv.inicio) ? ' (termina no dia seguinte)' : ''}${conf.length ? `<br><span class="warn">Atenção: coincide com ${conf.map((c) => `${esc(c.inicio)}–${esc(c.fim)}`).join(', ')}</span>` : ''}`;
 }
+// Presets de período para o lançamento de um total de horas.
+function presetsPeriodo() {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth(), ult = (yy, mm) => toISO(new Date(yy, mm + 1, 0));
+  const pm = new Date(y, m - 1, 1);
+  return [['Este mês', toISO(new Date(y, m, 1)), ult(y, m)], ['Mês passado', toISO(pm), ult(pm.getFullYear(), pm.getMonth())],
+    ['1º semestre', `${y}-01-01`, `${y}-06-30`], ['2º semestre', `${y}-07-01`, `${y}-12-31`], [`Ano de ${y}`, `${y}-01-01`, `${y}-12-31`], [`Ano de ${y - 1}`, `${y - 1}-01-01`, `${y - 1}-12-31`]];
+}
+function nvPeriodoInfo() {
+  const min = horasParaMin(nv.horas);
+  if (!nv.pde || !nv.pate || nv.pate < nv.pde) return '<span class="warn">A data final precisa ser depois da inicial.</span>';
+  const ps = partesPeriodo({ data: nv.pde, ate: nv.pate, minutos: min }, data.settings);
+  if (!min) return `Período com ${ps.length} ${ps.length === 1 ? 'mês' : 'meses'}. Digite o total, ex.: 100 ou 12:30.`;
+  return `<b>${fmtH(min)}</b> divididas em ${ps.length} ${ps.length === 1 ? 'mês' : 'meses'}, conforme os dias úteis de cada um:<br><small>${ps.map((p) => `${MESES[Number(p.k.slice(5)) - 1].slice(0, 3)}${ps.some((q) => q.k.slice(0, 4) !== p.k.slice(0, 4)) ? '/' + p.k.slice(2, 4) : ''} ${fmtH(p.minutos)}`).join(' · ')}</small>`;
+}
 function drawNovo() {
-  const h = hojeISO(), ontem = toISO(new Date(Date.now() - 864e5));
+  const h = hojeISO(), ontem = toISO(new Date(Date.now() - 864e5)), per = nv.modo === 'periodo';
+  const modos = `<div class="seg nvmodo" role="tablist"><button data-modo="horario" aria-pressed="${!per}">Um horário</button><button data-modo="periodo" aria-pressed="${per}">Total de um período</button></div>`;
+  if (per) {
+    $('#dlgNovo').innerHTML = `
+    <div class="dlg-h"><h2 id="nvTit">Lançar horas de um período</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
+    <div class="dlg-b nv">${modos}
+      <div class="step"><span>1</span>Qual período?</div>
+      <div class="chips">${presetsPeriodo().map(([l, a, b]) => `<button class="chip" data-pp="${a}|${b}" aria-pressed="${nv.pde === a && nv.pate === b}">${l}</button>`).join('')}</div>
+      <div class="times"><div class="f"><label for="nvDe">De</label><input class="line" id="nvDe" type="date" data-n="pde" value="${esc(nv.pde)}"></div>
+        <div class="f"><label for="nvAte">Até</label><input class="line" id="nvAte" type="date" data-n="pate" value="${esc(nv.pate)}"></div></div>
+      <div class="step"><span>2</span>Quantas horas no total?</div>
+      <div class="times"><div class="f"><label for="nvHoras">Total de horas</label><input class="line big" id="nvHoras" data-n="horas" inputmode="decimal" value="${esc(nv.horas)}" placeholder="Ex.: 100 ou 12:30"></div></div>
+      <p class="nvinfo" id="nvInfo">${nvPeriodoInfo()}</p>
+      <div class="step"><span>3</span>O que foi feito?</div>
+      <div class="acts" id="nvCats">${actChips(nv.categoriaId)}</div>
+      <input class="line" data-n="descricao" value="${esc(nv.descricao)}" placeholder="Descrição (opcional), ex.: horas extras do 1º semestre" style="margin-top:10px">
+    </div>
+    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">Lançar horas</button></div>`;
+    return;
+  }
   $('#dlgNovo').innerHTML = `
     <div class="dlg-h"><h2 id="nvTit">Adicionar horário</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
-    <div class="dlg-b nv">
+    <div class="dlg-b nv">${modos}
       <div class="step"><span>1</span>Qual dia?</div>
       <div class="chips"><button class="chip" data-dia="${h}" aria-pressed="${nv.data === h}">Hoje</button><button class="chip" data-dia="${ontem}" aria-pressed="${nv.data === ontem}">Ontem</button>
         <input class="line dia" type="date" data-n="data" value="${esc(nv.data)}" aria-label="Outro dia"></div>
@@ -603,8 +671,18 @@ function bindNovo() {
   d.addEventListener('click', async (e) => {
     if (e.target === d || e.target.closest('[data-close]')) return d.close();
     const dia = e.target.closest('[data-dia]'); if (dia) { nv.data = dia.dataset.dia; return drawNovo(); }
+    const md = e.target.closest('[data-modo]'); if (md) { nv.modo = md.dataset.modo; return drawNovo(); }
+    const pp = e.target.closest('[data-pp]'); if (pp) { [nv.pde, nv.pate] = pp.dataset.pp.split('|'); return drawNovo(); }
     if (e.target.closest('[data-nova]')) return abrirAtv(null, (c) => { nv.categoriaId = c.id; drawNovo(); });
     const c = e.target.closest('[data-cat]'); if (c) { nv.categoriaId = nv.categoriaId === c.dataset.cat ? '' : c.dataset.cat; return drawNovo(); }
+    if (e.target.closest('#nvSalvar') && nv.modo === 'periodo') {
+      const min = horasParaMin(nv.horas);
+      if (!nv.pde || !nv.pate || nv.pate < nv.pde) return toast('A data final precisa ser depois da inicial.');
+      if (!min) return toast('Informe o total de horas, ex.: 100 ou 12:30.');
+      const s = { id: nv.id, tipo: 'periodo', data: nv.pde, ate: nv.pate, minutos: min, inicio: '—', fim: '—', pausaMin: 0, categoriaId: nv.categoriaId, descricao: nv.descricao };
+      await store.saveEntry(s); d.close(); mundo?.reagir('comemora'); mundo?.falar('Anotado!');
+      toast(`Lançado: ${fmtH(min)} de ${brData(s.data)} a ${brData(s.ate)}`, 'Desfazer', () => store.deleteEntry(s.id)); return;
+    }
     if (e.target.closest('#nvSalvar')) {
       if (!nv.data || !nv.inicio || !nv.fim || !entryMinutes(nv)) return toast('Informe quando começou e quando terminou.');
       const s = nv; novoId = s.id; await store.saveEntry(s); d.close();
@@ -615,7 +693,8 @@ function bindNovo() {
   d.addEventListener('input', (e) => { const k = e.target.dataset.n; if (!k) return;
     nv[k] = k === 'pausaMin' ? Number(e.target.value) || 0 : e.target.value;
     if (k === 'data') d.querySelectorAll('[data-dia]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.dia === nv.data));
-    $('#nvInfo').innerHTML = nvInfo(); });
+    if (k === 'pde' || k === 'pate') d.querySelectorAll('[data-pp]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pp === `${nv.pde}|${nv.pate}`));
+    $('#nvInfo').innerHTML = nv.modo === 'periodo' ? nvPeriodoInfo() : nvInfo(); });
   d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('#nvSalvar').click(); } });
 }
 
@@ -832,7 +911,7 @@ function bindGlobal() {
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
   $('#btnTema').onclick = () => { prefs.tema = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; savePrefs(); aplicarTema(); };
   $('#btnAjustes').onclick = () => abrirAjustes();
-  $('#btnCant').onclick = () => abrirCant();
+  $('#btnCant').onclick = () => ($('#dlgCant').open ? $('#dlgCant').close() : abrirCant());
   bindCant();
   bindList($('#vReg')); bindList($('#vHist')); bindAjustes(); bindNovo(); bindAtv();
   ['#dlgNovo', '#dlgAtv'].forEach((k) => $(k).addEventListener('close', () => { if (!$('#dlgAjustes').open) renderAll(); }));
