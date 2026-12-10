@@ -25,6 +25,48 @@ const CORES = ['#6a4fc4', '#a8326a', '#c0563a', '#c08a2e', '#4f8a4a', '#2f8580',
 const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/* Ícones de linha (24×24). "f:" no início = preenchido. */
+const ICP = {
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.8h5M12 2.8v3.2M18.2 6.6l1.3-1.3"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  calRange: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h5M11.5 17h5"/>',
+  calCheck: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15.2l2 2 4-4"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  play: 'f:<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z"/>',
+  stop: 'f:<rect x="6" y="6" width="12" height="12" rx="2.5"/>',
+  pause: 'f:<rect x="6.5" y="5" width="4" height="14" rx="1.4"/><rect x="13.5" y="5" width="4" height="14" rx="1.4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  pencil: '<path d="M4 20h4L19.2 8.8a2 2 0 0 0 0-2.8L18 4.8a2 2 0 0 0-2.8 0L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9.5 7V4.5h5V7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+  briefcase: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
+  umbrella: '<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6.5a2 2 0 0 1-4 0"/>',
+  list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".9"/><circle cx="4.8" cy="12" r=".9"/><circle cx="4.8" cy="17.5" r=".9"/>',
+  bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z"/>',
+  user: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+  coins: '<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+  tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3-8.7 8.7z"/><circle cx="8.2" cy="8.2" r="1.5"/>',
+  paw: 'f:<ellipse cx="7" cy="9" rx="2.2" ry="2.8"/><ellipse cx="12" cy="6.5" rx="2.2" ry="2.8"/><ellipse cx="17" cy="9" rx="2.2" ry="2.8"/><ellipse cx="4.6" cy="14" rx="1.9" ry="2.4"/><ellipse cx="19.4" cy="14" rx="1.9" ry="2.4"/><path d="M12 11.5c-3.2 0-6 4.6-6 6.6 0 1.6 1.5 2.4 3 2.1 1.1-.2 2-.7 3-.7s1.9.5 3 .7c1.5.3 3-.5 3-2.1 0-2-2.8-6.6-6-6.6z"/>',
+  db: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  logout: '<path d="M9.5 20H5.5A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4h4M15 16l4-4-4-4M19 12H9"/>',
+  cloud: '<path d="M7 18.5h10a4 4 0 0 0 .6-8 5.6 5.6 0 0 0-10.8-1A4.5 4.5 0 0 0 7 18.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  coffee: '<path d="M4.5 9h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M15.5 10.5h1.8a2.5 2.5 0 0 1 0 5h-1.8M8 3.5v2.5M11.5 3.5v2.5"/>',
+  scale: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z"/>',
+  file: '<path d="M7 3.5h7l4.5 4.5v12a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="M13.5 3.5V8.5h5M9.5 13h5M9.5 16.5h5"/>',
+  heart: 'f:<path d="M12 20.5s-8.5-5.2-8.5-11A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.5 2.9c0 5.8-8.5 11-8.5 11z"/>',
+  sparkle: '<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+};
+const ic = (n, cls = '') => { const p = ICP[n] || ''; const f = p.startsWith('f:');
+  return `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" ${f ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${f ? p.slice(2) : p}</svg>`; };
+const bolha = (n, cls = '') => `<span class="bolha ${cls}">${ic(n)}</span>`;
+const vazio = (msg, n = 'cal', extra = '') => `<div class="vazio">${bolha(n)}<p>${msg}</p>${extra}</div>`;
 
 /* ---------- Estado ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -275,15 +317,15 @@ function renderLogin() {
     <div class="login">
       <h1>Minhas Horas</h1>
       <p>Entre para ver e registrar as mesmas horas no computador e no celular.</p>
-      <button class="go" id="entrar">Entrar com Google</button>
+      <button class="go" id="entrar">${ic('user')}Entrar com Google</button>
       <div class="ou"><span>ou com um apelido</span></div>
       <form id="fApelido" class="apl" autocomplete="on">
         <input id="apNome" name="username" placeholder="Apelido" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         <input id="apSenha" name="password" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" minlength="6" required>
-        <div class="apl-b"><button class="go" type="submit" data-acao="entrar">Entrar</button><button class="add" type="submit" data-acao="criar">Criar apelido</button></div>
+        <div class="apl-b"><button class="go" type="submit" data-acao="entrar">${ic('check')}Entrar</button><button class="btn" type="submit" data-acao="criar">${ic('plus')}Criar apelido</button></div>
         <small class="note">Use o mesmo apelido e senha em qualquer aparelho, inclusive no PC da empresa, sem conta Google.</small>
       </form>
-      <button class="add" id="semConta">Usar sem sincronizar (só neste aparelho)</button>
+      <button class="btn" id="semConta">${ic('db')}Usar sem sincronizar (só neste aparelho)</button>
     </div>`;
   if (conta === undefined) return;
   $('#entrar').onclick = () => store.signIn().then(() => { if (conta) toastOk(`Login feito${conta.email ? ' como ' + conta.email : ''}. Seus registros estão sincronizados.`); }).catch((e) => {
@@ -326,7 +368,7 @@ function avisoMigrar() {
   if (store.mode !== 'cloud' || prefs.migrado) return '';
   const d = dadosLocais(); if (!d) return '';
   return `<div class="mig"><span>Há <b>${Object.keys(d.entries).length} registros</b> salvos só neste aparelho. Enviar para a sua conta?</span>
-    <button class="btn pri" id="migSim">Enviar</button><button class="btn" id="migNao">Agora não</button></div>`;
+    <button class="btn pri" id="migSim">${ic('upload')}Enviar</button><button class="btn" id="migNao">Agora não</button></div>`;
 }
 async function migrar() {
   const d = dadosLocais(); if (!d) return;
@@ -357,16 +399,16 @@ function renderReg() {
     <input class="line desc" id="tDesc" placeholder="No que você está trabalhando?" autocomplete="off" aria-label="Descrição" value="${esc(p ? p.descricao || '' : prefs.desc || '')}">
     <div class="acts" id="tCats" role="group" aria-label="Atividade">${actChips(cid)}</div>
     <div class="actions">
-      ${p ? `<button class="ghost" id="tPause">${p.pausadoEm ? 'Continuar' : 'Pausar'}</button>` : ''}
-      <button class="go ${p ? 'stop' : ''}" id="tGo">${p ? 'Parar e salvar' : 'Iniciar cronômetro'}</button>
+      ${p ? `<button class="ghost" id="tPause">${p.pausadoEm ? ic('play') + 'Continuar' : ic('pause') + 'Pausar'}</button>` : ''}
+      <button class="go ${p ? 'stop' : ''}" id="tGo">${p ? ic('stop') + 'Parar e salvar' : ic('play') + 'Iniciar cronômetro'}</button>
     </div>
-    <div class="manual"><button class="addbig" id="add">${PLUS}<span><b>Adicionar horário manualmente</b><small>Esqueceu de ligar o cronômetro? Lance o início e o fim aqui.</small></span></button>
-      <button class="add addper" id="addPer">Ou lance um total de horas de um período (ex.: 100h de janeiro a junho)</button></div>
+    <div class="tiles2"><button class="tile" id="add">${bolha('clock')}<span><b>Adicionar horário</b><small>Esqueceu o cronômetro? Lance início e fim.</small></span></button>
+      <button class="tile" id="addPer">${bolha('calRange', 'b2')}<span><b>Total de um período</b><small>Ex.: 100h de janeiro a junho.</small></span></button></div>
     <section class="today">
-      <div class="today-h"><h2>Hoje</h2><span class="tot" id="totHoje"></span></div>
+      <div class="today-h"><h2>${ic('sun')}Hoje</h2><span class="tot pill">${ic('clock')}<span id="totHoje"></span></span></div>
       <div class="meter" id="meter"></div><div class="meter-l" id="meterL"></div>
       <div class="rows">${doDia.map(rowHTML).join('')}</div>
-      ${!doDia.length ? '<p class="empty">Nenhum registro hoje ainda.</p>' : ''}
+      ${!doDia.length ? vazio('Nenhum registro hoje ainda.', 'timer', '<small>Use o cronômetro ou um dos botões acima.</small>') : ''}
     </section>`;
   const desc = $('#tDesc');
   desc.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!data.ponto) iniciar(); else desc.blur(); } };
@@ -400,12 +442,12 @@ function tick() {
   const tot = ds.total + run, esp = ds.esperado, max = Math.max(tot, esp, 1);
   if (!data.settings.controleJornada) {
     $('#totHoje').textContent = `${fmtH(tot)} de horas extras`; $('#meter').hidden = true;
-    $('#meterL').innerHTML = `<span>${esc(holidayName(hoje, data.settings) || (ds.folga ? 'Folga' : 'Dia útil'))}</span><span></span>`; return;
+    $('#meterL').innerHTML = `<span class="tagd">${ic(ds.folga || holidayName(hoje, data.settings) ? 'umbrella' : 'briefcase')}${esc(holidayName(hoje, data.settings) || (ds.folga ? 'Folga' : 'Dia útil'))}</span><span></span>`; return;
   }
   $('#meter').hidden = false;
   $('#totHoje').textContent = `${fmtH(tot)}${esp ? ` de ${fmtH(esp)}` : ''}`;
   $('#meter').innerHTML = `<i style="width:${(Math.min(tot, esp) / max) * 100}%"></i><i class="x" style="width:${(Math.max(0, tot - esp) / max) * 100}%"></i>`;
-  $('#meterL').innerHTML = `<span>Jornada: ${esc(jornadaTxt(hoje))}</span><span>${tot > esp ? `<span class="xt">+${fmtH(tot - esp)} extra</span>` : esp ? `faltam ${fmtH(esp - tot)}` : ''}</span>`;
+  $('#meterL').innerHTML = `<span class="tagd">${ic('briefcase')}Jornada: ${esc(jornadaTxt(hoje))}</span><span>${tot > esp ? `<span class="xt">+${fmtH(tot - esp)} extra</span>` : esp ? `faltam ${fmtH(esp - tot)}` : ''}</span>`;
 }
 function actChips(sel) {
   return (data.settings.categorias || []).map((c) => `<button class="act" data-cat="${esc(c.id)}" aria-pressed="${c.id === sel}"><i style="background:${esc(c.cor)}"></i>${esc(c.nome)}</button>`).join('')
@@ -438,15 +480,15 @@ function rowHTML(e) {
   if (e.origem) {
     const nm = catName(e.categoriaId), aberto = openId === e.id && draft;
     return `<div class="row periodo" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${!!aberto}">
-      <span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Total lançado de um período')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
-      <span class="h">Período ${esc(brData(e.de))} a ${esc(brData(e.ate))}${e.partes > 1 ? ` · parte ${e.parte} de ${e.partes}` : ''}</span>
+      <span class="rb" style="--c:${esc(nm ? catColor(e.categoriaId) : 'var(--extra)')}">${ic('calRange')}</span><span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Total lançado de um período')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
+      <span class="h">${ic('calRange')}${esc(brData(e.de))} a ${esc(brData(e.ate))}${e.partes > 1 ? ` · parte ${e.parte} de ${e.partes}` : ''}</span>
       <span class="m">${fmtH(entryMinutes(e))}</span>
     </div>${aberto ? editPeriodoHTML(draft) : ''}`;
   }
   const nm = catName(e.categoriaId), virou = hm2min(e.fim) < hm2min(e.inicio);
   return `<div class="row" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${openId === e.id}">
-      <span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Sem descrição')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
-      <span class="h">${esc(e.inicio)} – ${esc(e.fim)}${virou ? ' (+1)' : ''}${e.pausaMin ? ` · pausa ${fmtH(e.pausaMin)}` : ''}</span>
+      <span class="rb" style="--c:${esc(nm ? catColor(e.categoriaId) : 'var(--accent)')}">${ic(e.categoriaId ? 'tag' : 'clock')}</span><span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Sem descrição')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
+      <span class="h">${ic('clock')}${esc(e.inicio)} – ${esc(e.fim)}${virou ? ' (+1)' : ''}${e.pausaMin ? ` · ${ic('coffee')}${fmtH(e.pausaMin)}` : ''}</span>
       <span class="m">${fmtH(entryMinutes(e))}</span>
     </div>${openId === e.id && draft ? editHTML(draft, false) : ''}`;
 }
@@ -462,8 +504,8 @@ function editHTML(d, isNew) {
     <div class="f"><label>Pausa (min)</label><input class="line" type="number" min="0" step="5" inputmode="numeric" data-k="pausaMin" value="${esc(d.pausaMin || 0)}"></div>
     <div class="ft">
       <span class="info"><b>${fmtH(min)}</b>${conf.length ? ` · <span class="warn">sobrepõe ${conf.map((c) => `${esc(c.inicio)}–${esc(c.fim)}`).join(', ')}</span>` : ''}${isNew ? '' : ' · salvo automaticamente'}</span>
-      ${isNew ? `<button class="btn" data-x="cancel">Cancelar</button><button class="btn pri" data-x="save">Adicionar</button>`
-        : `<button class="btn dan" data-x="del">Excluir</button><button class="btn" data-x="again">Continuar agora</button><button class="btn pri" data-x="close">Fechar</button>`}
+      ${isNew ? `<button class="btn" data-x="cancel">${ic('x')}Cancelar</button><button class="btn pri" data-x="save">${ic('plus')}Adicionar</button>`
+        : `<button class="btn dan" data-x="del">${ic('trash')}Excluir</button><button class="btn" data-x="again">${ic('play')}Continuar agora</button><button class="btn pri" data-x="close">${ic('check')}Pronto</button>`}
     </div></div>`;
 }
 function editPeriodoHTML(d) {
@@ -476,7 +518,7 @@ function editPeriodoHTML(d) {
     <div class="f"><label>Total de horas</label><input class="line" data-k="horas" inputmode="decimal" value="${esc(minParaTxt(d.minutos || 0))}" placeholder="Ex.: 100 ou 12:30"></div>
     <div class="ft">
       <span class="info"><b>${fmtH(d.minutos || 0)}</b> divididas em ${ps.length} ${ps.length === 1 ? 'mês' : 'meses'} · salvo automaticamente</span>
-      <button class="btn dan" data-x="del">Excluir o lançamento</button><button class="btn pri" data-x="close">Fechar</button>
+      <button class="btn dan" data-x="del">${ic('trash')}Excluir o lançamento</button><button class="btn pri" data-x="close">${ic('check')}Pronto</button>
     </div></div>`;
 }
 const fechar = () => { openId = null; draft = null; renderAll(); };
@@ -532,8 +574,9 @@ function perCurto() {
 function renderHist() {
   const s = data.settings, [ini, fim] = periodRange(per.mode, per.ref), r = rangeSummary(data.entries, ini, fim, s);
   const ql = q.toLowerCase();
-  const nReg = r.list.length, extraMini = `<span><b>${r.diasTrabalhados}</b> ${r.diasTrabalhados === 1 ? 'dia' : 'dias'} · ${nReg} ${nReg === 1 ? 'registro' : 'registros'}</span>`
-    + (s.heRemunerada && s.valorHora ? `<span title="${s.pctHE}% em dias úteis · ${s.pctHEFolga}% em folgas">valor <b>${fmtBRL(r.valorExtra)}</b></span>` : '');
+  const nReg = r.list.length, tile = (n, v, l, cls = '', t = '') => `<div class="kp ${cls}"${t ? ` title="${esc(t)}"` : ''}>${bolha(n)}<span><b>${v}</b><small>${l}</small></span></div>`;
+  const extraMini = tile('calCheck', r.diasTrabalhados, r.diasTrabalhados === 1 ? 'dia com horas' : 'dias com horas') + tile('list', nReg, nReg === 1 ? 'registro' : 'registros')
+    + (s.heRemunerada && s.valorHora ? tile('coins', fmtBRL(r.valorExtra), 'valor das extras', 'din', `${s.pctHE}% em dias úteis · ${s.pctHEFolga}% em folgas`) : '');
   let corpo = '';
   const cj = !!s.controleJornada;
   if (per.mode === 'ano' && !cj) {
@@ -552,25 +595,25 @@ function renderHist() {
     if (ql) list = list.filter((e) => (e.descricao || '').toLowerCase().includes(ql) || catName(e.categoriaId).toLowerCase().includes(ql));
     const byDay = {}; list.forEach((e) => (byDay[e.data] ||= []).push(e));
     const dias = Object.keys(byDay).sort().reverse();
-    corpo = `<input class="line search" id="q" type="search" placeholder="Buscar descrição ou atividade" value="${esc(q)}">` +
+    corpo = `<label class="busca">${ic('search')}<input class="line search" id="q" type="search" placeholder="Buscar descrição ou atividade" value="${esc(q)}"></label>` +
       (dias.length ? dias.map((iso) => { const d = r.dias[iso] || { total: 0, esperado: expectedMin(iso, s), extra: 0 };
         const falta = cj && iso < hojeISO() && d.total < d.esperado ? d.esperado - d.total : 0;
         return `<section class="day"><div class="dh"><span class="n">${esc(dayLabel(iso))}</span><span class="j">${esc(cj ? jornadaTxt(iso) : holidayName(iso, s) || '')}</span>
-          ${cj && d.extra ? `<span class="x">+${fmtH(d.extra)} extra</span>` : ''}${falta ? `<span class="mi">−${fmtH(falta)}</span>` : ''}<span class="tt">${fmtH(d.total)}</span><button class="dadd" data-novo="${iso}" title="Adicionar horário neste dia" aria-label="Adicionar horário neste dia">${PLUS}</button></div>
+          ${cj && d.extra ? `<span class="x">+${fmtH(d.extra)} extra</span>` : ''}${falta ? `<span class="mi">−${fmtH(falta)}</span>` : ''}<span class="tt pill">${fmtH(d.total)}</span><button class="dadd" data-novo="${iso}" title="Adicionar horário neste dia" aria-label="Adicionar horário neste dia">${ic('plus')}</button></div>
           <div class="rows">${byDay[iso].map(rowHTML).join('')}</div></section>`; }).join('')
-      : `<p class="empty">${ql ? 'Nada encontrado nesta busca.' : 'Nenhum registro neste período.'}</p>`);
+      : vazio(ql ? 'Nada encontrado nesta busca.' : 'Nenhum registro neste período.', ql ? 'search' : 'cal'));
   }
   $('#vHist').innerHTML = `
     <div class="hbar">
       <div class="seg" role="group" aria-label="Período">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, l]) => `<button data-mode="${k}" aria-pressed="${per.mode === k}">${l}</button>`).join('')}</div>
       <div class="nav"><button class="icon" id="prev" aria-label="Anterior">${I.left}</button><span class="lbl">${perLabel()}</span><button class="icon" id="next" aria-label="Próximo">${I.right}</button></div>
-      <div class="hact"><button class="btn" id="addH">${PLUS}Adicionar</button><button class="btn" id="exp">${DL}Exportar PDF</button></div>
+      <div class="hact"><button class="btn pri" id="addH">${ic('plus')}Adicionar</button><button class="btn" id="exp">${ic('file')}Exportar PDF</button></div>
     </div>
     <div class="resumo">${cj ? `
-      <div class="stat"><div class="l">Trabalhadas ${esc(perCurto())}</div><div class="v">${fmtH(r.totalMin)}</div></div>
-      <div class="mini"><span>de <b>${fmtH(r.esperadoMin)}</b> previstas</span><span class="xt"><b>${fmtH(r.extraMin)}</b> extras</span><span>saldo <b class="${r.saldoMin < 0 ? 'neg' : ''}">${r.saldoMin > 0 ? '+' : r.saldoMin < 0 ? '−' : ''}${fmtH(Math.abs(r.saldoMin))}</b></span>${extraMini}</div>` : `
-      <div class="stat x"><div class="l">Horas extras ${esc(perCurto())}</div><div class="v">${fmtH(r.extraMin)}</div></div>
-      <div class="mini"><span><b>${fmtH(r.extraUtilMin)}</b> em dias úteis</span><span><b>${fmtH(r.extraFolgaMin)}</b> em folgas e feriados</span>${extraMini}</div>`}
+      <div class="stat">${bolha('clock', 'g')}<div><div class="l">Trabalhadas ${esc(perCurto())}</div><div class="v">${fmtH(r.totalMin)}</div></div></div>
+      <div class="kps">${tile('cal', fmtH(r.esperadoMin), 'previstas')}${tile('bolt', fmtH(r.extraMin), 'extras', 'xt')}${tile('scale', `${r.saldoMin > 0 ? '+' : r.saldoMin < 0 ? '−' : ''}${fmtH(Math.abs(r.saldoMin))}`, 'saldo', r.saldoMin < 0 ? 'neg' : '')}${extraMini}</div>` : `
+      <div class="stat x">${bolha('bolt', 'g x')}<div><div class="l">Horas extras ${esc(perCurto())}</div><div class="v">${fmtH(r.extraMin)}</div></div></div>
+      <div class="kps">${tile('briefcase', fmtH(r.extraUtilMin), 'em dias úteis')}${tile('umbrella', fmtH(r.extraFolgaMin), 'em folgas e feriados')}${extraMini}</div>`}
     </div>
     ${porAtividade(r)}
     ${corpo}`;
@@ -587,7 +630,7 @@ function porAtividade(r) {
   if (!r.list.length) return '';
   const pa = {}; for (const e of r.list) { const k = e.categoriaId || ''; pa[k] = (pa[k] || 0) + entryMinutes(e); }
   const ord = Object.entries(pa).sort((a, b) => b[1] - a[1]), max = Math.max(...Object.values(pa)), tot = r.totalMin || 1;
-  return `<details class="pa" id="pa" ${prefs.paAberto ? 'open' : ''}><summary><span>Por atividade</span><span class="pa-mix" aria-hidden="true">${ord.map(([k, m]) => `<i style="width:${(m / tot) * 100}%;background:${esc(catColor(k))}"></i>`).join('')}</span>${I.down}</summary>${ord.map(([k, m]) =>
+  return `<details class="pa" id="pa" ${prefs.paAberto ? 'open' : ''}><summary><span>${ic('pie')}Por atividade</span><span class="pa-mix" aria-hidden="true">${ord.map(([k, m]) => `<i style="width:${(m / tot) * 100}%;background:${esc(catColor(k))}"></i>`).join('')}</span>${I.down}</summary>${ord.map(([k, m]) =>
     `<div class="pa-r"><span class="pa-n"><i style="background:${esc(catColor(k))}"></i>${esc(catName(k) || 'Sem atividade')}</span><span class="pa-b"><i style="width:${(m / max) * 100}%;background:${esc(catColor(k))}"></i></span><span class="pa-v">${fmtH(m)}</span><span class="pa-p">${Math.round((m / tot) * 100)}%</span></div>`).join('')}</details>`;
 }
 function exportar() {
@@ -628,43 +671,43 @@ function nvPeriodoInfo() {
 }
 function drawNovo() {
   const h = hojeISO(), ontem = toISO(new Date(Date.now() - 864e5)), per = nv.modo === 'periodo';
-  const modos = `<div class="seg nvmodo" role="tablist"><button data-modo="horario" aria-pressed="${!per}">Um horário</button><button data-modo="periodo" aria-pressed="${per}">Total de um período</button></div>`;
+  const modos = `<div class="seg nvmodo" role="tablist"><button data-modo="horario" aria-pressed="${!per}">${ic('clock')}Um horário</button><button data-modo="periodo" aria-pressed="${per}">${ic('calRange')}Total de um período</button></div>`;
   if (per) {
     $('#dlgNovo').innerHTML = `
     <div class="dlg-h"><h2 id="nvTit">Lançar horas de um período</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="dlg-b nv">${modos}
       <div class="step"><span>1</span>Qual período?</div>
       <div class="chips">${presetsPeriodo().map(([l, a, b]) => `<button class="chip" data-pp="${a}|${b}" aria-pressed="${nv.pde === a && nv.pate === b}">${l}</button>`).join('')}</div>
-      <div class="times"><div class="f"><label for="nvDe">De</label><input class="line" id="nvDe" type="date" data-n="pde" value="${esc(nv.pde)}"></div>
-        <div class="f"><label for="nvAte">Até</label><input class="line" id="nvAte" type="date" data-n="pate" value="${esc(nv.pate)}"></div></div>
+      <div class="times"><div class="f"><label for="nvDe">${ic('cal')}De</label><input class="line" id="nvDe" type="date" data-n="pde" value="${esc(nv.pde)}"></div>
+        <div class="f"><label for="nvAte">${ic('calCheck')}Até</label><input class="line" id="nvAte" type="date" data-n="pate" value="${esc(nv.pate)}"></div></div>
       <div class="step"><span>2</span>Quantas horas no total?</div>
-      <div class="times"><div class="f"><label for="nvHoras">Total de horas</label><input class="line big" id="nvHoras" data-n="horas" inputmode="decimal" value="${esc(nv.horas)}" placeholder="Ex.: 100 ou 12:30"></div></div>
+      <div class="times"><div class="f"><label for="nvHoras">${ic('clock')}Total de horas</label><input class="line big" id="nvHoras" data-n="horas" inputmode="decimal" value="${esc(nv.horas)}" placeholder="Ex.: 100 ou 12:30"></div></div>
       <p class="nvinfo" id="nvInfo">${nvPeriodoInfo()}</p>
       <div class="step"><span>3</span>O que foi feito?</div>
       <div class="acts" id="nvCats">${actChips(nv.categoriaId)}</div>
       <input class="line" data-n="descricao" value="${esc(nv.descricao)}" placeholder="Descrição (opcional), ex.: horas extras do 1º semestre" style="margin-top:10px">
     </div>
-    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">Lançar horas</button></div>`;
+    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">${ic('check')}Lançar horas</button></div>`;
     return;
   }
   $('#dlgNovo').innerHTML = `
     <div class="dlg-h"><h2 id="nvTit">Adicionar horário</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="dlg-b nv">${modos}
       <div class="step"><span>1</span>Qual dia?</div>
-      <div class="chips"><button class="chip" data-dia="${h}" aria-pressed="${nv.data === h}">Hoje</button><button class="chip" data-dia="${ontem}" aria-pressed="${nv.data === ontem}">Ontem</button>
+      <div class="chips"><button class="chip" data-dia="${h}" aria-pressed="${nv.data === h}">${ic('sun')}Hoje</button><button class="chip" data-dia="${ontem}" aria-pressed="${nv.data === ontem}">${ic('undo')}Ontem</button>
         <input class="line dia" type="date" data-n="data" value="${esc(nv.data)}" aria-label="Outro dia"></div>
       <div class="step"><span>2</span>Que horas?</div>
       <div class="times">
-        <div class="f"><label for="nvIni">Começou</label><input class="line big" id="nvIni" type="time" data-n="inicio" value="${esc(nv.inicio)}"></div>
-        <div class="f"><label for="nvFim">Terminou</label><input class="line big" id="nvFim" type="time" data-n="fim" value="${esc(nv.fim)}"></div>
-        <div class="f"><label for="nvPau">Pausa (min)</label><input class="line big" id="nvPau" type="number" min="0" step="5" inputmode="numeric" data-n="pausaMin" value="${esc(nv.pausaMin || 0)}"></div>
+        <div class="f"><label for="nvIni">${ic('play')}Começou</label><input class="line big" id="nvIni" type="time" data-n="inicio" value="${esc(nv.inicio)}"></div>
+        <div class="f"><label for="nvFim">${ic('stop')}Terminou</label><input class="line big" id="nvFim" type="time" data-n="fim" value="${esc(nv.fim)}"></div>
+        <div class="f"><label for="nvPau">${ic('coffee')}Pausa (min)</label><input class="line big" id="nvPau" type="number" min="0" step="5" inputmode="numeric" data-n="pausaMin" value="${esc(nv.pausaMin || 0)}"></div>
       </div>
       <p class="nvinfo" id="nvInfo">${nvInfo()}</p>
       <div class="step"><span>3</span>O que foi feito?</div>
       <div class="acts" id="nvCats">${actChips(nv.categoriaId)}</div>
       <input class="line" data-n="descricao" value="${esc(nv.descricao)}" placeholder="Descrição (opcional), ex.: fechamento cliente X" style="margin-top:10px">
     </div>
-    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">Adicionar horário</button></div>`;
+    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">${ic('plus')}Adicionar horário</button></div>`;
 }
 function bindNovo() {
   const d = $('#dlgNovo');
@@ -715,7 +758,7 @@ function drawAtv() {
       <div class="pal">${CORES.map((c) => `<button class="sw" data-cor="${c}" style="background:${c}" aria-label="Cor ${c}" aria-pressed="${c === atv.cor}"></button>`).join('')}</div>
       <p class="note">Prévia: <span class="act" style="pointer-events:none"><i style="background:${esc(atv.cor)}"></i><span id="atPrev">${esc(atv.nome || 'Nova atividade')}</span></span>${atv.id ? ` · usada em ${uso.length} registro${uso.length === 1 ? '' : 's'}` : ''}</p>
     </div>
-    <div class="dlg-f">${atv.id ? '<button class="btn dan" id="atDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" data-close>Cancelar</button><button class="btn pri" id="atSalvar">${atv.id ? 'Salvar' : 'Criar atividade'}</button></div>`;
+    <div class="dlg-f">${atv.id ? `<button class="btn dan" id="atDel" style="margin-right:auto">${ic('trash')}Excluir</button>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn pri" id="atSalvar">${ic(atv.id ? 'check' : 'plus')}${atv.id ? 'Salvar' : 'Criar atividade'}</button></div>`;
 }
 function bindAtv() {
   const d = $('#dlgAtv');
@@ -754,7 +797,7 @@ function abrirAjustes(sec = data.settings.nome ? 'horario' : 'perfil') {
   const d = $('#dlgAjustes'); if (!d.open) d.showModal();
 }
 function drawAjustes() {
-  const s = data.settings, T = [['perfil', 'Perfil'], ['horario', 'Jornada'], ['extra', 'Hora extra'], ['atividades', 'Atividades'], ['bichinho', 'Bichinho'], ['dados', 'Dados']];
+  const s = data.settings, T = [['perfil', 'Perfil', 'user'], ['horario', 'Jornada', 'briefcase'], ['extra', 'Hora extra', 'bolt'], ['atividades', 'Atividades', 'tag'], ['bichinho', 'Bichinho', 'paw'], ['dados', 'Dados', 'db']];
   let corpo = '';
   if (ajTab === 'perfil') {
     corpo = `<div class="f"><label for="ajNome">Nome de quem faz as horas</label><input class="line big" id="ajNome" data-a="nome" value="${esc(aj.nome)}" placeholder="Ex.: Ana Souza" autocomplete="name"></div>
@@ -763,10 +806,10 @@ function drawAjustes() {
     const p = petEd(), p1 = petCfg(), dois = petCfg2().ligado;
     const qual = `<div class="seg petqual" id="petQual"><button data-q="1" aria-pressed="${ajPet === 1}">${esc(p1.nome || 'Bichinho 1')}</button><button data-q="2" aria-pressed="${ajPet === 2}">${dois ? esc(petCfg2().nome || 'Bichinho 2') : '+ Segundo bichinho'}</button></div>`;
     if (ajPet === 2 && !dois) corpo = `${qual}<div class="petaj"><p class="note" style="text-align:center">Com dois bichinhos, eles brincam entre si quando você deixa a tela quieta: pega-pega, lutinha de brincadeira, pula-sela, cochilo lado a lado e muito mais.</p>
-        <button class="btn pri" id="swPet2" style="margin:10px auto;display:block">Adotar o segundo bichinho</button></div>`;
+        <button class="btn pri" id="swPet2" style="margin:10px auto;display:flex">${ic('heart')}Adotar o segundo bichinho</button></div>`;
     else corpo = `${qual}<div class="petaj">
         <button class="petprev" id="petPrev" aria-label="Fazer carinho">${petSVG(p.tipo, p.cor, p.raca)}</button>
-        <p class="note" style="text-align:center;margin:4px 0 14px">Clique no bichinho para fazer carinho. <button class="add" id="abrirCant" style="margin:0 0 0 6px">Abrir o cantinho</button></p>
+        <p class="note" style="text-align:center;margin:4px 0 14px">Clique no bichinho para fazer carinho. <button class="btn" id="abrirCant" style="margin:6px 0 0 6px">${ic('paw')}Abrir o cantinho</button></p>
         <div class="f"><label>Bicho</label><div class="pettipos">${PET_TIPOS.map(([k, l]) => `<button class="pettipo" data-pt="${k}" aria-pressed="${p.tipo === k}">${petSVG(k, p.cor)}<span>${l}</span></button>`).join('')}</div></div>
         ${p.tipo === 'cachorro' ? `<div class="f"><label>Raça</label><div class="racas">${PET_RACAS.map(([k, l, r]) => `<button class="raca" data-raca="${k}" aria-pressed="${(p.raca || 'classico') === k}">${petSVG('cachorro', r.cor || p.cor, k)}<span>${l}</span></button>`).join('')}</div><small class="note">Ao escolher uma raça, a cor muda para a dela. Dá para trocar a cor depois.</small></div>` : ''}
         <div class="f"><label>Cor</label><div class="pal">${p.tipo === 'gato' ? PET_GATOS.map(([c, l]) => `<button class="sw esp ${c}" data-pc="${c}" aria-pressed="${p.cor === c}" title="${l}" aria-label="${l}"></button>`).join('') : ''}${PET_CORES.map(([c, l]) => `<button class="sw" data-pc="${c}" style="background:${c}" aria-pressed="${p.cor === c}" title="${l}" aria-label="${l}"></button>`).join('')}</div>
@@ -785,11 +828,11 @@ function drawAjustes() {
       ${aj.turnos.map((t, i) => `<div class="per" data-i="${i}"><div class="dys">${ORDEM.map((d) => `<button class="dy" data-d="${d}" aria-pressed="${t.dias.includes(d)}">${SEMANA[d]}</button>`).join('')}</div>
         <input class="line" type="time" data-k="inicio" value="${esc(t.inicio)}" aria-label="Início"> até <input class="line" type="time" data-k="fim" value="${esc(t.fim)}" aria-label="Fim">
         <button class="icon" data-del aria-label="Remover período">${I.del}</button></div>`).join('') || '<p class="note">Nenhum período: todo tempo contará como extra.</p>'}
-      <div class="chips"><button class="chip" data-pre="add">+ Período</button><button class="chip" data-pre="8">Seg–Sex, 8h</button><button class="chip" data-pre="6">Seg–Sex, 6h</button><button class="chip" data-pre="sab">+ Sábado manhã</button></div>
+      <div class="chips"><button class="chip" data-pre="add">${ic('plus')}Período</button><button class="chip" data-pre="8">Seg–Sex, 8h</button><button class="chip" data-pre="6">Seg–Sex, 6h</button><button class="chip" data-pre="sab">+ Sábado manhã</button></div>
       <p class="note">${sem.length ? `<b>${fmtH(sem.reduce((a, [, m]) => a + m, 0))} por semana</b> · ${sem.map(([d, m]) => `${SEMANA[d]} ${fmtH(m)}`).join(' · ')}` : ''}</p>`;
   } else if (ajTab === 'extra') {
     corpo = `<h3>Hora extra gera valor extra?</h3>
-      <div class="seg" id="rem"><button data-v="0" aria-pressed="${!aj.heRemunerada}">Não, só tempo</button><button data-v="1" aria-pressed="${aj.heRemunerada}">Sim, calcular valor</button></div>
+      <div class="seg" id="rem"><button data-v="0" aria-pressed="${!aj.heRemunerada}">${ic('clock')}Não, só tempo</button><button data-v="1" aria-pressed="${aj.heRemunerada}">${ic('coins')}Sim, calcular valor</button></div>
       <div class="grid2" ${aj.heRemunerada ? '' : 'hidden'}>
         <div class="f full"><label>Valor da hora normal (R$)</label><input class="line" data-a="valorHora" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(aj.valorHora)}"></div>
         <div class="f"><label>Adicional em dias úteis (%)</label><input class="line" data-a="pctHE" type="number" min="0" value="${esc(aj.pctHE)}"></div>
@@ -805,20 +848,20 @@ function drawAjustes() {
       <div class="catl">${cats.map((c, i) => `<div class="catr" data-cat="${esc(c.id)}"><i class="dot" style="background:${esc(c.cor)}"></i>
         <span class="cn"><b>${esc(c.nome)}</b><small>${tot[c.id] ? `${fmtH(tot[c.id].m)} em ${tot[c.id].n} registro${tot[c.id].n === 1 ? '' : 's'}` : 'ainda sem registros'}</small></span>
         <button class="icon" data-mv="-1" ${i ? '' : 'disabled'} aria-label="Subir">${I.up}</button><button class="icon" data-mv="1" ${i < cats.length - 1 ? '' : 'disabled'} aria-label="Descer">${I.down}</button>
-        <button class="btn" data-edcat>Editar</button></div>`).join('') || '<p class="empty">Nenhuma atividade ainda.</p>'}</div>
+        <button class="btn" data-edcat>${ic('pencil')}Editar</button></div>`).join('') || '<p class="empty">Nenhuma atividade ainda.</p>'}</div>
       <button class="addbig sm" data-nova>${PLUS}<span><b>Nova atividade</b><small>Ex.: um cliente, um tipo de serviço ou uma rotina</small></span></button>`;
   } else {
     corpo = `<p class="note" style="margin-top:0">${store.mode === 'claude' ? 'Seus dados ficam salvos na sua conta do Claude; só você vê.' : store.mode === 'cloud' ? (conta?.apelido ? `Sincronizado com o apelido <b>${esc(conta.apelido)}</b>: entre com ele e a senha em qualquer aparelho.` : conta?.anonimo ? 'Entrou sem conta Google: os dados ficam na nuvem, mas só aparecem neste navegador. Ligue uma conta Google para ver os mesmos dados em outros aparelhos.' : `Sincronizado com a conta <b>${esc(conta?.email || '')}</b>: os mesmos dados em todos os aparelhos em que você entrar.`) : temNuvem ? 'Sincronização desligada neste aparelho: dados salvos só neste navegador.' : 'Dados salvos só neste navegador. Exporte de vez em quando como backup.'}</p>
-      <div class="chips"><label class="chip" style="cursor:pointer">Importar planilha (CSV)<input type="file" accept=".csv,text/csv" id="imp" hidden></label>
-        <button class="chip" id="expAll">Backup de todos os registros (CSV)</button>${store.mode === 'cloud' && conta?.anonimo ? '<button class="chip" id="ligarGoogle">Ligar conta Google</button>' : ''}${store.mode === 'cloud' ? '<button class="chip" id="sair">Sair da conta</button>' : ''}${temNuvem && store.mode === 'local' ? '<button class="chip" id="ligarSync">Ligar sincronização</button>' : ''}</div>
+      <div class="chips"><label class="chip" style="cursor:pointer">${ic('upload')}Importar planilha (CSV)<input type="file" accept=".csv,text/csv" id="imp" hidden></label>
+        <button class="chip" id="expAll">${ic('download')}Backup de todos os registros (CSV)</button>${store.mode === 'cloud' && conta?.anonimo ? `<button class="chip" id="ligarGoogle">${ic('user')}Ligar conta Google</button>` : ''}${store.mode === 'cloud' ? `<button class="chip" id="sair">${ic('logout')}Sair da conta</button>` : ''}${temNuvem && store.mode === 'local' ? `<button class="chip" id="ligarSync">${ic('cloud')}Ligar sincronização</button>` : ''}</div>
       <p class="note">O relatório em PDF (por semana, mês ou ano) fica no botão <b>Exportar PDF</b> da aba Histórico.</p>`;
   }
   const temRascunho = ajTab === 'perfil' || ajTab === 'horario' || ajTab === 'extra';
   $('#dlgAjustes').innerHTML = `
     <div class="dlg-h"><h2 id="ajTit">Ajustes</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
-    <div class="dlg-tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" data-t="${k}" aria-selected="${ajTab === k}">${l}</button>`).join('')}</div>
+    <div class="dlg-tabs" role="tablist">${T.map(([k, l, n]) => `<button role="tab" data-t="${k}" aria-selected="${ajTab === k}" aria-label="${l}" title="${l}">${ic(n)}<span>${l}</span></button>`).join('')}</div>
     <div class="dlg-b">${corpo}</div>
-    <div class="dlg-f">${temRascunho ? '<button class="btn" data-close>Cancelar</button><button class="btn pri" id="ajSalvar">Salvar</button>' : '<button class="btn pri" data-close>Concluir</button>'}</div>`;
+    <div class="dlg-f">${temRascunho ? `<button class="btn" data-close>Cancelar</button><button class="btn pri" id="ajSalvar">${ic('check')}Salvar</button>` : `<button class="btn pri" data-close>${ic('check')}Concluir</button>`}</div>`;
 }
 function bindAjustes() {
   const d = $('#dlgAjustes');
