@@ -1,7 +1,7 @@
 import {
   DEFAULT_SETTINGS, toISO, parseISO, hm2min, fmtH, fmtBRL, holidayName, entryMinutes, expectedMin, expectedDow,
   turnosDoDia, spanMin, daySummary, overlaps, catById, toCSV, parseCSV, normDate, normTime,
-  periodRange, shiftPeriod, rangeSummary, partesPeriodo, expandirPeriodos, horasParaMin,
+  periodRange, shiftPeriod, rangeSummary, partesPeriodo, expandirPeriodos, horasParaMin, reivindicado,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
 import { PET_TIPOS, PET_CORES, PET_GATOS, PET_RACAS, PET_HUMOR_NOME, petComandosDe, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld, petEstadoIcone } from './pet.js';
@@ -61,6 +61,9 @@ const ICP = {
   scale: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z"/>',
   file: '<path d="M7 3.5h7l4.5 4.5v12a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="M13.5 3.5V8.5h5M9.5 13h5M9.5 16.5h5"/>',
   heart: 'f:<path d="M12 20.5s-8.5-5.2-8.5-11A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.5 2.9c0 5.8-8.5 11-8.5 11z"/>',
+  flag: '<path d="M5.5 21V4M5.5 4.5h11.2a.6.6 0 0 1 .5.9L15 9l2.2 3.6a.6.6 0 0 1-.5.9H5.5"/>',
+  flagCheck: '<path d="M5.5 21V4M5.5 4.5h11.2a.6.6 0 0 1 .5.9L15 9l2.2 3.6a.6.6 0 0 1-.5.9H5.5"/><path d="M8.6 9l1.8 1.8 3.4-3.4"/>',
+  hourglass: '<path d="M7 3.5h10M7 20.5h10M8 3.5v3.2a4 4 0 0 0 1.6 3.2L12 12l2.4-2.1A4 4 0 0 0 16 6.7V3.5M8 20.5v-3.2a4 4 0 0 1 1.6-3.2L12 12l2.4 2.1a4 4 0 0 1 1.6 3.2v3.2"/>',
   sparkle: '<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
 };
 const ic = (n, cls = '') => { const p = ICP[n] || ''; const f = p.startsWith('f:');
@@ -79,6 +82,7 @@ let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null }, brut
 let tab = prefs.tab === 'hist' ? 'hist' : 'reg';
 let per = { mode: ['semana', 'mes', 'ano'].includes(prefs.per) ? prefs.per : 'mes', ref: toISO(new Date()) };
 let openId = null, draft = null, q = '', pending = false;
+let filtroReiv = ['pend', 'reiv'].includes(prefs.filtroReiv) ? prefs.filtroReiv : 'todos'; // Histórico: todos | pendentes | reivindicados
 let temNuvem = false, conta;
 let entrada = true, novoId = null; // animação de entrada da tela; destaque do registro recém-salvo // conta: undefined = verificando, null = não entrou
 
@@ -476,20 +480,21 @@ async function parar() {
 /* ---------- Linhas e edição (as duas abas) ---------- */
 const brData = (iso) => iso.split('-').reverse().join('/');
 const minParaTxt = (m) => (m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : String(m / 60));
-function rowHTML(e) {
+const chipReiv = (e) => `<button class="rv ${reivindicado(e) ? 'on' : ''}" data-reiv="${esc(e.origem || e.id)}" aria-pressed="${reivindicado(e)}" title="${reivindicado(e) ? `Reivindicado em ${esc(brData(e.reivindicado))}. Toque para voltar a pendente.` : 'Pendente. Toque para marcar como reivindicado.'}">${ic(reivindicado(e) ? 'flagCheck' : 'flag')}<span>${reivindicado(e) ? 'Reivindicado' : 'Pendente'}</span></button>`;
+function rowHTML(e, comReiv) {
   if (e.origem) {
     const nm = catName(e.categoriaId), aberto = openId === e.id && draft;
     return `<div class="row periodo" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${!!aberto}">
       <span class="rb" style="--c:${esc(nm ? catColor(e.categoriaId) : 'var(--extra)')}">${ic('calRange')}</span><span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Total lançado de um período')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
       <span class="h">${ic('calRange')}${esc(brData(e.de))} a ${esc(brData(e.ate))}${e.partes > 1 ? ` · parte ${e.parte} de ${e.partes}` : ''}</span>
-      <span class="m">${fmtH(entryMinutes(e))}</span>
+      <span class="m">${fmtH(entryMinutes(e))}</span>${comReiv ? chipReiv(e) : ''}
     </div>${aberto ? editPeriodoHTML(draft) : ''}`;
   }
   const nm = catName(e.categoriaId), virou = hm2min(e.fim) < hm2min(e.inicio);
   return `<div class="row" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${openId === e.id}">
       <span class="rb" style="--c:${esc(nm ? catColor(e.categoriaId) : 'var(--accent)')}">${ic(e.categoriaId ? 'tag' : 'clock')}</span><span class="d"><span class="t ${e.descricao ? '' : 'none'}">${esc(e.descricao || 'Sem descrição')}</span>${nm ? `<span class="c"><i style="background:${esc(catColor(e.categoriaId))}"></i>${esc(nm)}</span>` : ''}</span>
       <span class="h">${ic('clock')}${esc(e.inicio)} – ${esc(e.fim)}${virou ? ' (+1)' : ''}${e.pausaMin ? ` · ${ic('coffee')}${fmtH(e.pausaMin)}` : ''}</span>
-      <span class="m">${fmtH(entryMinutes(e))}</span>
+      <span class="m">${fmtH(entryMinutes(e))}</span>${comReiv ? chipReiv(e) : ''}
     </div>${openId === e.id && draft ? editHTML(draft, false) : ''}`;
 }
 function editHTML(d, isNew) {
@@ -522,7 +527,24 @@ function editPeriodoHTML(d) {
     </div></div>`;
 }
 const fechar = () => { openId = null; draft = null; renderAll(); };
+// Marca/desmarca um registro (ou o lançamento de período inteiro) como reivindicado.
+async function alternarReiv(id) {
+  const c = brutos.find((y) => y.id === id); if (!c) return;
+  const novo = { ...c, reivindicado: reivindicado(c) ? '' : hojeISO() };
+  if (draft?.id === id) draft.reivindicado = novo.reivindicado;
+  await store.saveEntry(novo); navigator.vibrate?.(10);
+  toast(novo.reivindicado ? `Marcado como reivindicado${c.tipo === 'periodo' ? ' (o lançamento inteiro)' : ''}` : 'Voltou para pendente', 'Desfazer', () => store.saveEntry(c));
+}
+// Marca todos os pendentes do período aberto no Histórico de uma vez.
+async function reivindicarPeriodo() {
+  const [ini, fim] = periodRange(per.mode, per.ref);
+  const ids = new Set(rangeSummary(data.entries, ini, fim, data.settings).list.filter((e) => !reivindicado(e)).map((e) => e.origem || e.id));
+  const antes = brutos.filter((e) => ids.has(e.id)); if (!antes.length) return;
+  const h = hojeISO(); await store.saveMany(antes.map((e) => ({ ...e, reivindicado: h })));
+  toast(`${antes.length} ${antes.length === 1 ? 'registro reivindicado' : 'registros reivindicados'}`, 'Desfazer', () => store.saveMany(antes));
+}
 async function onListClick(e) {
+  const rv = e.target.closest('[data-reiv]'); if (rv) { e.stopPropagation(); return alternarReiv(rv.dataset.reiv); }
   const x = e.target.closest('[data-x]');
   if (x) {
     const act = x.dataset.x;
@@ -579,29 +601,40 @@ function renderHist() {
     + (s.heRemunerada && s.valorHora ? tile('coins', fmtBRL(r.valorExtra), 'valor das extras', 'din', `${s.pctHE}% em dias úteis · ${s.pctHEFolga}% em folgas`) : '');
   let corpo = '';
   const cj = !!s.controleJornada;
+  const tdPend = (m) => { const p = m.extraMin - m.reivMin; return `<td class="${p ? 'pd' : 'ok'}">${!m.extraMin ? '—' : p ? fmtH(p) : ic('flagCheck')}</td>`; };
+  // Reivindicação: quanto das horas extras do período já foi cobrado e quanto falta.
+  const nPend = r.list.filter((e) => !reivindicado(e)).length;
+  const reivBloco = r.extraMin || r.nReiv ? `<div class="reiv">
+      <div class="reiv-t">${bolha('flag')}<div><b>Reivindicação das horas extras</b><small>${r.pendMin ? `${fmtH(r.pendMin)} ainda ${r.pendMin === r.extraMin ? 'pendentes' : 'pendentes de ' + fmtH(r.extraMin)}` : 'Tudo reivindicado neste período'}</small></div></div>
+      <div class="reiv-bar" aria-hidden="true"><i style="width:${r.extraMin ? (r.reivMin / r.extraMin) * 100 : 0}%"></i></div>
+      <div class="reiv-n"><span class="ok">${ic('flagCheck')}<b>${fmtH(r.reivMin)}</b> reivindicadas</span><span class="pd">${ic('hourglass')}<b>${fmtH(r.pendMin)}</b> pendentes</span>
+      ${nPend ? `<button class="btn" id="reivTudo">${ic('flagCheck')}${nPend === 1 ? 'Marcar o pendente' : `Marcar os ${nPend} pendentes`}</button>` : ''}</div>
+    </div>` : '';
   if (per.mode === 'ano' && !cj) {
-    corpo = `<table class="months"><thead><tr><th>Mês</th><th>Dias</th><th class="hide-m">Dias úteis</th><th class="hide-m">Folgas</th><th>Horas extras</th></tr></thead><tbody>
+    corpo = `<table class="months"><thead><tr><th>Mês</th><th>Dias</th><th class="hide-m">Dias úteis</th><th class="hide-m">Folgas</th><th>Horas extras</th><th>Pendentes</th></tr></thead><tbody>
       ${Object.entries(r.meses).map(([mk, m]) => { const mm = Number(mk.slice(5)) - 1, ds = Object.entries(r.dias).filter(([k]) => k.startsWith(mk));
         const ut = ds.filter(([, d]) => !d.folga).reduce((a, [, d]) => a + d.total, 0);
-        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td>${m.dias}</td><td class="hide-m">${fmtH(ut)}</td><td class="hide-m">${fmtH(m.totalMin - ut)}</td><td class="${m.totalMin ? 'x' : ''}">${m.totalMin ? fmtH(m.totalMin) : '—'}</td></tr>`; }).join('')}
+        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td>${m.dias}</td><td class="hide-m">${fmtH(ut)}</td><td class="hide-m">${fmtH(m.totalMin - ut)}</td><td class="${m.totalMin ? 'x' : ''}">${m.totalMin ? fmtH(m.totalMin) : '—'}</td>${tdPend(m)}</tr>`; }).join('')}
       </tbody></table>`;
   } else if (per.mode === 'ano') {
-    corpo = `<table class="months"><thead><tr><th>Mês</th><th class="hide-m">Dias</th><th>Horas</th><th class="hide-m">Previsto</th><th>Extra</th></tr></thead><tbody>
+    corpo = `<table class="months"><thead><tr><th>Mês</th><th class="hide-m">Dias</th><th>Horas</th><th class="hide-m">Previsto</th><th>Extra</th><th>Pendentes</th></tr></thead><tbody>
       ${Object.entries(r.meses).map(([mk, m]) => { const mm = Number(mk.slice(5)) - 1;
-        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td class="hide-m">${m.dias}</td><td>${fmtH(m.totalMin)}</td><td class="hide-m">${fmtH(m.esperadoMin)}</td><td class="${m.extraMin ? 'x' : ''}">${m.extraMin ? '+' + fmtH(m.extraMin) : '—'}</td></tr>`; }).join('')}
+        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td class="hide-m">${m.dias}</td><td>${fmtH(m.totalMin)}</td><td class="hide-m">${fmtH(m.esperadoMin)}</td><td class="${m.extraMin ? 'x' : ''}">${m.extraMin ? '+' + fmtH(m.extraMin) : '—'}</td>${tdPend(m)}</tr>`; }).join('')}
       </tbody></table>`;
   } else {
     let list = r.list;
+    if (filtroReiv !== 'todos') list = list.filter((e) => reivindicado(e) === (filtroReiv === 'reiv'));
     if (ql) list = list.filter((e) => (e.descricao || '').toLowerCase().includes(ql) || catName(e.categoriaId).toLowerCase().includes(ql));
     const byDay = {}; list.forEach((e) => (byDay[e.data] ||= []).push(e));
     const dias = Object.keys(byDay).sort().reverse();
-    corpo = `<label class="busca">${ic('search')}<input class="line search" id="q" type="search" placeholder="Buscar descrição ou atividade" value="${esc(q)}"></label>` +
+    corpo = `<div class="lbar"><label class="busca">${ic('search')}<input class="line search" id="q" type="search" placeholder="Buscar descrição ou atividade" value="${esc(q)}"></label>
+      <div class="seg fr" role="group" aria-label="Mostrar">${[['todos', 'Todos', 'list'], ['pend', 'Pendentes', 'hourglass'], ['reiv', 'Reivindicados', 'flagCheck']].map(([k, l, n]) => `<button data-fr="${k}" aria-pressed="${filtroReiv === k}">${ic(n)}${l}</button>`).join('')}</div></div>` +
       (dias.length ? dias.map((iso) => { const d = r.dias[iso] || { total: 0, esperado: expectedMin(iso, s), extra: 0 };
         const falta = cj && iso < hojeISO() && d.total < d.esperado ? d.esperado - d.total : 0;
         return `<section class="day"><div class="dh"><span class="n">${esc(dayLabel(iso))}</span><span class="j">${esc(cj ? jornadaTxt(iso) : holidayName(iso, s) || '')}</span>
           ${cj && d.extra ? `<span class="x">+${fmtH(d.extra)} extra</span>` : ''}${falta ? `<span class="mi">−${fmtH(falta)}</span>` : ''}<span class="tt pill">${fmtH(d.total)}</span><button class="dadd" data-novo="${iso}" title="Adicionar horário neste dia" aria-label="Adicionar horário neste dia">${ic('plus')}</button></div>
-          <div class="rows">${byDay[iso].map(rowHTML).join('')}</div></section>`; }).join('')
-      : vazio(ql ? 'Nada encontrado nesta busca.' : 'Nenhum registro neste período.', ql ? 'search' : 'cal'));
+          <div class="rows">${byDay[iso].map((e) => rowHTML(e, true)).join('')}</div></section>`; }).join('')
+      : vazio(ql ? 'Nada encontrado nesta busca.' : filtroReiv === 'pend' && r.list.length ? 'Nada pendente neste período.' : filtroReiv === 'reiv' && r.list.length ? 'Nada reivindicado ainda neste período.' : 'Nenhum registro neste período.', ql ? 'search' : filtroReiv === 'todos' ? 'cal' : 'flag'));
   }
   $('#vHist').innerHTML = `
     <div class="hbar">
@@ -615,12 +648,15 @@ function renderHist() {
       <div class="stat x">${bolha('bolt', 'g x')}<div><div class="l">Horas extras ${esc(perCurto())}</div><div class="v">${fmtH(r.extraMin)}</div></div></div>
       <div class="kps">${tile('briefcase', fmtH(r.extraUtilMin), 'em dias úteis')}${tile('umbrella', fmtH(r.extraFolgaMin), 'em folgas e feriados')}${extraMini}</div>`}
     </div>
+    ${reivBloco}
     ${porAtividade(r)}
     ${corpo}`;
   $('#vHist').querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { entrada = true; per.mode = b.dataset.mode; prefs.per = per.mode; savePrefs(); fechar(); });
   $('#prev').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, -1); fechar(); };
   $('#next').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, 1); fechar(); };
   $('#exp').onclick = exportar;
+  const rt = $('#reivTudo'); if (rt) rt.onclick = reivindicarPeriodo;
+  $('#vHist').querySelectorAll('[data-fr]').forEach((b) => b.onclick = () => { filtroReiv = b.dataset.fr; prefs.filtroReiv = filtroReiv; savePrefs(); renderHist(); });
   const pd = $('#pa'); if (pd) pd.ontoggle = () => { prefs.paAberto = pd.open; savePrefs(); };
   $('#addH').onclick = () => { const [a, b] = periodRange(per.mode, per.ref), h = hojeISO(); abrirNovo(h >= a && h <= b ? h : a); };
   $('#vHist').querySelectorAll('tr[data-m]').forEach((tr) => tr.onclick = () => { per = { mode: 'mes', ref: tr.dataset.m + '-01' }; prefs.per = 'mes'; savePrefs(); renderHist(); });
@@ -931,7 +967,7 @@ async function importCSV(file) {
   const rows = parseCSV(await file.text()); if (!rows.length) return toast('Arquivo vazio');
   const head = rows[0].map((h) => h.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''));
   const col = (...n) => head.findIndex((h) => n.some((x) => h.startsWith(x)));
-  const ix = { data: col('data', 'dia'), ini: col('inicio', 'entrada'), fim: col('fim', 'saida', 'termino'), pausa: col('pausa', 'intervalo'), cat: col('atividade', 'cliente', 'categoria'), desc: col('descricao', 'obs') };
+  const ix = { data: col('data', 'dia'), ini: col('inicio', 'entrada'), fim: col('fim', 'saida', 'termino'), pausa: col('pausa', 'intervalo'), cat: col('atividade', 'cliente', 'categoria'), desc: col('descricao', 'obs'), reiv: col('reivindicado') };
   if (ix.data < 0 || ix.ini < 0 || ix.fim < 0) return toast('A planilha precisa das colunas data, inicio e fim');
   const antes = data.settings, cats = [...(antes.categorias || [])];
   const catId = (nome) => { nome = (nome || '').trim(); if (!nome) return '';
@@ -941,7 +977,7 @@ async function importCSV(file) {
   for (const r of rows.slice(1)) {
     const d = normDate(r[ix.data]), i = normTime(r[ix.ini]), f = normTime(r[ix.fim]);
     if (!d || !i || !f) { ruins++; continue; }
-    list.push({ id: newId(), data: d, inicio: i, fim: f, pausaMin: ix.pausa >= 0 ? Number(r[ix.pausa]) || 0 : 0, categoriaId: ix.cat >= 0 ? catId(r[ix.cat]) : '', descricao: ix.desc >= 0 ? r[ix.desc] : '' });
+    list.push({ id: newId(), data: d, inicio: i, fim: f, pausaMin: ix.pausa >= 0 ? Number(r[ix.pausa]) || 0 : 0, categoriaId: ix.cat >= 0 ? catId(r[ix.cat]) : '', descricao: ix.desc >= 0 ? r[ix.desc] : '', reivindicado: ix.reiv >= 0 ? normDate(r[ix.reiv]) || (/^(sim|s|x|1)$/i.test((r[ix.reiv] || '').trim()) ? hojeISO() : '') : '' });
   }
   if (!list.length) return toast('Nenhuma linha válida encontrada');
   if (cats.length !== (antes.categorias || []).length) await store.saveSettings({ ...antes, categorias: cats });

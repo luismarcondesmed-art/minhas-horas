@@ -40,7 +40,7 @@ test('CSV e normalização', () => {
 });
 test('fim igual ao início = 0 (não 24h)', () => { assert.equal(entryMinutes({ inicio: '16:39', fim: '16:39' }), 0); });
 
-import { periodRange, shiftPeriod, rangeSummary, reportCSV } from '../js/calc.js';
+import { periodRange, shiftPeriod, rangeSummary, reportCSV, toCSV } from '../js/calc.js';
 test('períodos e relatório', () => {
   assert.deepEqual(periodRange('semana', '2026-12-05'), ['2026-11-30', '2026-12-06']);
   assert.deepEqual(periodRange('mes', '2026-12-05'), ['2026-12-01', '2026-12-31']);
@@ -61,4 +61,20 @@ test('modo só horas extras: todo tempo é extra, separado em úteis e folgas', 
   assert.equal(r.extraMin, 210); assert.equal(r.extraUtilMin, 120); assert.equal(r.extraFolgaMin, 90);
   assert.equal(r.esperadoMin, 0); assert.equal(r.saldoMin, 210);
   assert.equal(Math.round(r.valorExtra), Math.round(2 * 40 * 1.5 + 1.5 * 40 * 2));
+});
+
+test('reivindicação: registros antigos ficam pendentes; marcados somam em reivindicadas', () => {
+  const es = [{ id: 'a', data: '2026-12-01', inicio: '18:00', fim: '20:00' },
+    { id: 'b', data: '2026-12-01', inicio: '21:00', fim: '22:00', reivindicado: '2026-12-10' },
+    { id: 'c', data: '2026-12-05', inicio: '09:00', fim: '10:30', reivindicado: '2026-12-10' }];
+  const r = rangeSummary(es, '2026-12-01', '2026-12-31', DEFAULT_SETTINGS, '2026-12-31');
+  assert.equal(r.extraMin, 270); assert.equal(r.reivMin, 150); assert.equal(r.pendMin, 120); assert.equal(r.nReiv, 2);
+  assert.equal(r.meses['2026-12'].reivMin, 150);
+  // com jornada: só a parte extra do dia conta, proporcional aos registros marcados
+  const S2 = { ...DEFAULT_SETTINGS, controleJornada: true };
+  const es2 = [{ id: 'x', data: '2026-12-01', inicio: '08:00', fim: '17:00', pausaMin: 60 },
+    { id: 'y', data: '2026-12-01', inicio: '18:00', fim: '20:00', reivindicado: '2026-12-10' }];
+  const r2 = rangeSummary(es2, '2026-12-01', '2026-12-01', S2, '2026-12-31');
+  assert.equal(r2.extraMin, 120); assert.equal(r2.reivMin, 24); assert.equal(r2.pendMin, 96);
+  assert.match(toCSV(es, DEFAULT_SETTINGS), /reivindicado_em[\s\S]*;10\/12\/2026/);
 });

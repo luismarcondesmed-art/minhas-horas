@@ -74,6 +74,10 @@ export function entryMinutes(e) {
   return Math.max(0, fim - ini - (Number(e.pausaMin) || 0));
 }
 
+// Registro marcado como "reivindicado" (já cobrado/solicitado). Guarda a data da marcação (AAAA-MM-DD).
+// Registros antigos não têm o campo = pendentes.
+export const reivindicado = (e) => !!e?.reivindicado;
+
 export const spanMin = (ini, fim) => { const a = hm2min(ini); let b = hm2min(fim); if (b < a) b += 1440; return b - a; };
 // Períodos de trabalho previstos para um dia da semana (0=dom … 6=sáb), em ordem.
 export function turnosDoDia(dow, settings = DEFAULT_SETTINGS) {
@@ -176,13 +180,13 @@ export function overlaps(a, b) {
 }
 
 // CSV (separador ';', abre direto no Excel em PT-BR)
-export const CSV_HEADER = ['data', 'inicio', 'fim', 'pausa_min', 'atividade', 'descricao', 'horas'];
+export const CSV_HEADER = ['data', 'inicio', 'fim', 'pausa_min', 'atividade', 'descricao', 'horas', 'reivindicado_em'];
 export function toCSV(entries, settings) {
   const esc = (v) => { v = String(v ?? ''); return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   const lines = [CSV_HEADER.join(';')];
   for (const e of entries) {
     lines.push([e.data.split('-').reverse().join('/'), e.inicio, e.fim, e.pausaMin || 0, catById(settings, e.categoriaId)?.nome || '',
-      e.descricao || '', (entryMinutes(e) / 60).toFixed(2).replace('.', ',')].map(esc).join(';'));
+      e.descricao || '', (entryMinutes(e) / 60).toFixed(2).replace('.', ','), e.reivindicado ? e.reivindicado.split('-').reverse().join('/') : ''].map(esc).join(';'));
   }
   return lines.join('\r\n');
 }
@@ -236,19 +240,24 @@ export function rangeSummary(entries, ini, fim, settings = DEFAULT_SETTINGS, hoj
   const list = entries.filter((e) => e.data >= ini && e.data <= fim).sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio));
   const byDay = {}; for (const e of list) (byDay[e.data] ||= []).push(e);
   const r = { list, totalMin: 0, esperadoMin: 0, esperadoAteHojeMin: 0, extraMin: 0, extraUtilMin: 0, extraFolgaMin: 0, saldoMin: 0,
-    diasTrabalhados: 0, valorExtra: 0, dias: {}, meses: {} };
+    diasTrabalhados: 0, valorExtra: 0, dias: {}, meses: {}, reivMin: 0, pendMin: 0, nReiv: 0 };
   for (let iso = ini; iso <= fim; iso = addDays(iso, 1)) {
     const total = (byDay[iso] || []).reduce((a, e) => a + entryMinutes(e), 0);
     const base = expectedMin(iso, s), esperado = s.controleJornada ? base : 0, extra = Math.max(0, total - esperado);
-    const mk = iso.slice(0, 7), m = (r.meses[mk] ||= { totalMin: 0, esperadoMin: 0, extraMin: 0, dias: 0 });
+    const mk = iso.slice(0, 7), m = (r.meses[mk] ||= { totalMin: 0, esperadoMin: 0, extraMin: 0, dias: 0, reivMin: 0 });
     r.esperadoMin += esperado; m.esperadoMin += esperado;
     if (iso <= hoje && iso >= desde) r.esperadoAteHojeMin += esperado;
     if (!total) continue;
-    r.dias[iso] = { total, esperado, extra, folga: base === 0, entries: byDay[iso] };
+    // parte da hora extra do dia já reivindicada = proporção do tempo dos registros marcados
+    const totReiv = byDay[iso].filter(reivindicado).reduce((a, e) => a + entryMinutes(e), 0);
+    const reiv = totReiv >= total ? extra : Math.round((extra * totReiv) / total);
+    r.dias[iso] = { total, esperado, extra, reiv, folga: base === 0, entries: byDay[iso] };
+    r.reivMin += reiv; m.reivMin += reiv;
     r.diasTrabalhados++; r.totalMin += total; r.extraMin += extra; m.totalMin += total; m.extraMin += extra; m.dias++;
     if (base === 0) r.extraFolgaMin += extra; else r.extraUtilMin += extra;
   }
   r.saldoMin = r.totalMin - r.esperadoAteHojeMin;
+  r.pendMin = r.extraMin - r.reivMin; r.nReiv = list.filter(reivindicado).length;
   if (s.heRemunerada && Number(s.valorHora) > 0) {
     const vh = Number(s.valorHora);
     r.valorExtra = (r.extraUtilMin / 60) * vh * (1 + s.pctHE / 100) + (r.extraFolgaMin / 60) * vh * (1 + s.pctHEFolga / 100);

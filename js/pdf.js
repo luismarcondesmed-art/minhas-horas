@@ -64,6 +64,8 @@ class Doc {
 const P_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const P_DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const pbr = (iso) => iso.split('-').reverse().join('/');
+const P_OK = '#2e7a52';
+const pSituacao = (e) => (e.reivindicado ? `Sim, em ${pbr(e.reivindicado).slice(0, 5)}` : 'Pendente');
 const sinal = (m) => (m > 0 ? '+' : m < 0 ? '-' : '') + fmtH(Math.abs(m));
 
 // Relatório do período em PDF: resumo, horas por mês, por atividade, por dia (com início e fim) e todos os registros.
@@ -91,7 +93,15 @@ export function reportPDF(entries, ini, fim, settings = DEFAULT_SETTINGS, titulo
     d.text(x, y + 17, l, { size: 8.5, color: MUTED, max: cw - 18 });
     d.text(x, y + 38, v, { size: cards.length > 4 ? 15 : 18, color: i === (cj ? 1 : 0) ? EXTRA : INK, max: cw - 18 });
     d.text(x, y + 52, sub, { size: 8, color: MUTED, max: cw - 18 }); });
-  y += 86;
+  y += 62;
+  // reivindicação das horas extras
+  if (r.extraMin || r.nReiv) {
+    y += 18;
+    const partes = [['reivindicadas ', fmtH(r.reivMin), P_OK], ['   ·   pendentes ', fmtH(r.pendMin), r.pendMin ? EXTRA : INK]];
+    let x = M; d.text(x, y, 'Reivindicação das horas extras:  ', { size: 10, font: 'B' }); x += measure('Reivindicação das horas extras:  ', 10, 'B');
+    for (const [l, v, c] of partes) { d.text(x, y, l, { size: 10, color: MUTED }); x += measure(l, 10, 'R'); d.text(x, y, v, { size: 10, font: 'B', color: c }); x += measure(v, 10, 'B'); }
+  }
+  y += 24;
 
   function section(t) { if (y > BOTTOM - 70) { d.add(); y = 56; } d.text(M, y, t, { size: 13, font: 'B' }); y += 8; }
   function table(cols, rows, { total } = {}) {
@@ -118,15 +128,15 @@ export function reportPDF(entries, ini, fim, settings = DEFAULT_SETTINGS, titulo
   const meses = Object.entries(r.meses);
   if (meses.length && !cj) {
     section('Horas extras por mês');
-    table([{ t: 'Mês', w: 3 }, { t: 'Dias', w: 1.2, a: 'r' }, { t: 'Dias úteis', w: 1.5, a: 'r' }, { t: 'Folgas e feriados', w: 1.8, a: 'r' }, { t: 'Horas extras', w: 1.6, a: 'r' }],
+    table([{ t: 'Mês', w: 3 }, { t: 'Dias', w: 1.2, a: 'r' }, { t: 'Dias úteis', w: 1.5, a: 'r' }, { t: 'Folgas e feriados', w: 1.8, a: 'r' }, { t: 'Horas extras', w: 1.6, a: 'r' }, { t: 'Pendentes', w: 1.4, a: 'r', color: xcol }],
       meses.map(([mk, m]) => { const ut = Object.entries(r.dias).filter(([k, d]) => k.startsWith(mk) && !d.folga).reduce((a, [, d]) => a + d.total, 0);
-        return [`${P_MESES[Number(mk.slice(5)) - 1]} de ${mk.slice(0, 4)}`, String(m.dias), fmtH(ut), fmtH(m.totalMin - ut), fmtH(m.totalMin)]; }),
-      { total: ['Total do período', String(r.diasTrabalhados), fmtH(r.extraUtilMin), fmtH(r.extraFolgaMin), fmtH(r.extraMin)] });
+        return [`${P_MESES[Number(mk.slice(5)) - 1]} de ${mk.slice(0, 4)}`, String(m.dias), fmtH(ut), fmtH(m.totalMin - ut), fmtH(m.totalMin), m.extraMin - m.reivMin ? fmtH(m.extraMin - m.reivMin) : '—']; }),
+      { total: ['Total do período', String(r.diasTrabalhados), fmtH(r.extraUtilMin), fmtH(r.extraFolgaMin), fmtH(r.extraMin), r.pendMin ? fmtH(r.pendMin) : '—'] });
   } else if (meses.length) {
     section('Horas por mês');
-    table([{ t: 'Mês', w: 3 }, { t: 'Dias trab.', w: 1.3, a: 'r' }, { t: 'Horas', w: 1.5, a: 'r' }, { t: 'Previsto', w: 1.5, a: 'r' }, { t: 'Extra', w: 1.5, a: 'r', color: xcol }],
-      meses.map(([mk, m]) => [`${P_MESES[Number(mk.slice(5)) - 1]} de ${mk.slice(0, 4)}`, String(m.dias), fmtH(m.totalMin), fmtH(m.esperadoMin), m.extraMin ? '+' + fmtH(m.extraMin) : '—']),
-      { total: ['Total do período', String(r.diasTrabalhados), fmtH(r.totalMin), fmtH(r.esperadoMin), r.extraMin ? '+' + fmtH(r.extraMin) : '—'] });
+    table([{ t: 'Mês', w: 3 }, { t: 'Dias trab.', w: 1.3, a: 'r' }, { t: 'Horas', w: 1.5, a: 'r' }, { t: 'Previsto', w: 1.5, a: 'r' }, { t: 'Extra', w: 1.5, a: 'r', color: xcol }, { t: 'Pendentes', w: 1.4, a: 'r', color: xcol }],
+      meses.map(([mk, m]) => [`${P_MESES[Number(mk.slice(5)) - 1]} de ${mk.slice(0, 4)}`, String(m.dias), fmtH(m.totalMin), fmtH(m.esperadoMin), m.extraMin ? '+' + fmtH(m.extraMin) : '—', m.extraMin - m.reivMin ? fmtH(m.extraMin - m.reivMin) : '—']),
+      { total: ['Total do período', String(r.diasTrabalhados), fmtH(r.totalMin), fmtH(r.esperadoMin), r.extraMin ? '+' + fmtH(r.extraMin) : '—', r.pendMin ? fmtH(r.pendMin) : '—'] });
   }
   // por atividade
   if (r.list.length) {
@@ -153,8 +163,8 @@ export function reportPDF(entries, ini, fim, settings = DEFAULT_SETTINGS, titulo
   // registros
   if (r.list.length) {
     section('Registros');
-    table([{ t: 'Data', w: 1.5 }, { t: 'Início', w: 0.9, a: 'r' }, { t: 'Fim', w: 0.9, a: 'r' }, { t: 'Pausa', w: 0.9, a: 'r' }, { t: 'Atividade', w: 2.2 }, { t: 'Descrição', w: 3.4 }, { t: 'Horas', w: 1, a: 'r' }],
-      r.list.map((e) => [pbr(e.data), e.inicio, e.fim, e.pausaMin ? fmtH(e.pausaMin) : '—', catById(s, e.categoriaId)?.nome || '—', e.descricao || '—', fmtH(entryMinutes(e))]));
+    table([{ t: 'Data', w: 1.5 }, { t: 'Início', w: 0.9, a: 'r' }, { t: 'Fim', w: 0.9, a: 'r' }, { t: 'Pausa', w: 0.9, a: 'r' }, { t: 'Atividade', w: 2 }, { t: 'Descrição', w: 2.9 }, { t: 'Horas', w: 1, a: 'r' }, { t: 'Reivindicada', w: 1.9, color: (v) => (v === 'Pendente' ? EXTRA : P_OK) }],
+      r.list.map((e) => [pbr(e.data), e.inicio, e.fim, e.pausaMin ? fmtH(e.pausaMin) : '—', catById(s, e.categoriaId)?.nome || '—', e.descricao || '—', fmtH(entryMinutes(e)), pSituacao(e)]));
   }
   // rodapé em todas as páginas
   const n = d.pages.length;
