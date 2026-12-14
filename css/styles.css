@@ -1943,3 +1943,42 @@ body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); 
   .dlg-tabs button[aria-selected="true"] { flex: 1 0 auto; justify-content: center; }
   .dlg-tabs button[aria-selected="true"] span { display: inline; }
 }
+
+/* ---------- Reivindicação das horas extras ---------- */
+.row:has(.rv) { grid-template-columns: auto 1fr auto auto auto; }
+.rv { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed var(--line); background: none; color: var(--muted);
+  border-radius: 999px; padding: 4px 10px 4px 8px; font-size: 13px; line-height: 1.2; white-space: nowrap; min-height: 30px; cursor: pointer; }
+.rv .ic { width: 15px; height: 15px; }
+.rv:hover { border-color: var(--ok); color: var(--ok); }
+.rv.on { border-style: solid; border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.rv.on:hover { border-color: var(--ok); }
+.rv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .row:has(.rv) { grid-template-columns: auto 1fr auto; }
+  .row:has(.rv) .m { grid-row: 1; }
+  .row .rv { grid-column: 3; grid-row: 2; justify-self: end; justify-content: center; padding: 3px 6px; min-height: 30px; min-width: 36px; }
+  .row.periodo:has(.rv) .h { white-space: normal; }
+  .row .rv span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+.reiv { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.reiv-t { display: flex; align-items: center; gap: 10px; }
+.reiv-t .bolha { width: 34px; height: 34px; border-radius: 10px; color: var(--ok); }
+.reiv-t .bolha .ic { width: 18px; height: 18px; }
+.reiv-t b { display: block; font-weight: 600; }
+.reiv-t small { color: var(--muted); font-size: 14px; }
+.reiv-bar { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--extra) 22%, transparent); margin: 12px 0 10px; overflow: hidden; }
+.reiv-bar i { display: block; height: 100%; background: var(--ok); border-radius: 999px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.reiv-n { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.reiv-n > span { display: inline-flex; align-items: center; gap: 6px; }
+.reiv-n .ic { width: 16px; height: 16px; }
+.reiv-n b { color: var(--ink); font-weight: 600; }
+.reiv-n .ok .ic { color: var(--ok); } .reiv-n .pd .ic { color: var(--extra); }
+.reiv-n .btn { margin-left: auto; }
+.reiv-n .btn .ic { color: inherit; }
+@media (max-width: 640px) { .reiv-n .btn { margin-left: 0; width: 100%; justify-content: center; } }
+.lbar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 14px 0 2px; }
+.lbar .busca { flex: 1 1 220px; margin: 0; }
+.seg.fr button { padding: 5px 12px; font-size: 14px; }
+@media (max-width: 640px) { .seg.fr { width: 100%; } .seg.fr button { flex: 1; justify-content: center; padding: 5px 6px; } }
+.months td.pd { color: var(--extra); } .months td.ok { color: var(--ok); }
+.months td.ok .ic { width: 16px; height: 16px; vertical-align: -3px; }

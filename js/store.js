@@ -16,6 +16,7 @@ function clean(e) {
     pausaMin: Number(e.pausaMin) || 0,
     categoriaId: e.categoriaId || '',
     descricao: e.descricao || '',
+    reivindicado: e.reivindicado || '', // data em que foi reivindicado; '' = pendente
     ...(e.tipo === 'periodo' ? { tipo: 'periodo', ate: e.ate || e.data, minutos: Math.max(0, Math.round(Number(e.minutos) || 0)) } : {}),
   };
 }
