@@ -4,6 +4,7 @@ import {
   periodRange, shiftPeriod, rangeSummary, partesPeriodo, expandirPeriodos, horasParaMin, reivindicado,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
+import { createNatal, NATAL_PADRAO, natalEpoca } from './natal.js';
 import { PET_TIPOS, PET_CORES, PET_GATOS, PET_RACAS, PET_HUMOR_NOME, petComandosDe, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld, petEstadoIcone } from './pet.js';
 import { createLocalStore, createCloudStore, createArtifactStore, newId, slugApelido } from './store.js';
 
@@ -64,6 +65,8 @@ const ICP = {
   flag: '<path d="M5.5 21V4M5.5 4.5h11.2a.6.6 0 0 1 .5.9L15 9l2.2 3.6a.6.6 0 0 1-.5.9H5.5"/>',
   flagCheck: '<path d="M5.5 21V4M5.5 4.5h11.2a.6.6 0 0 1 .5.9L15 9l2.2 3.6a.6.6 0 0 1-.5.9H5.5"/><path d="M8.6 9l1.8 1.8 3.4-3.4"/>',
   hourglass: '<path d="M7 3.5h10M7 20.5h10M8 3.5v3.2a4 4 0 0 0 1.6 3.2L12 12l2.4-2.1A4 4 0 0 0 16 6.7V3.5M8 20.5v-3.2a4 4 0 0 1 1.6-3.2L12 12l2.4 2.1a4 4 0 0 1 1.6 3.2v3.2"/>',
+  tree: '<path d="M12 2.8l5.2 7h-2.6l4.4 6h-3l3.5 4.7H4.5L8 15.8H5l4.4-6H6.8z"/><path d="M12 20.5v2"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0M12 3v2"/>',
   sparkle: '<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
 };
 const ic = (n, cls = '') => { const p = ICP[n] || ''; const f = p.startsWith('f:');
@@ -107,6 +110,12 @@ function aplicarTema() {
   $('#btnTema').title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
 }
 aplicarTema();
+
+/* ---------- Natal ---------- */
+// Enfeites, neve, sons e a música dos bichinhos. Preferência só deste aparelho (não sincroniza e não mexe nos registros).
+const natalCfg = () => ({ ...NATAL_PADRAO, ...(prefs.natal || {}) });
+const natal = createNatal({ cfg: natalCfg, salvar: (c) => { prefs.natal = c; savePrefs(); }, mundos: () => [mundo, mundo2], toast });
+natal.aplicar();
 
 /* ---------- Início ---------- */
 async function boot() {
@@ -218,7 +227,7 @@ function renderPet(esconder) {
     const nm2 = PET_TIPOS.find(([k]) => k === p2.tipo)?.[1] || 'Bichinho'; b2.setAttribute('aria-label', `${p2.nome || nm2}: clique para fazer carinho`); b2.title = p2.nome || nm2;
   }
   if (vis && !renderPet.oi) { renderPet.oi = true; const n = (data.settings.nome || conta?.nome || '').trim().split(/\s+/)[0];
-    setTimeout(() => mundo.falar(`Oi${n ? ', ' + n : ''}! ${sorteia(['Que bom te ver.', 'Vamos nessa?', 'Senti sua falta!'])}`), 1400); }
+    setTimeout(() => mundo.falar(natal.ativo ? `${sorteia(['Feliz Natal', 'Ho ho ho', 'Boas festas'])}${n ? ', ' + n : ''}! 🎄` : `Oi${n ? ', ' + n : ''}! ${sorteia(['Que bom te ver.', 'Vamos nessa?', 'Senti sua falta!'])}`), 1400); }
   $('#btnCant').hidden = !vis;
   const nm = PET_TIPOS.find(([k]) => k === p.tipo)?.[1] || 'Bichinho';
   b.setAttribute('aria-label', `${p.nome || nm}: clique para fazer carinho`); b.title = p.nome || nm;
@@ -833,11 +842,21 @@ function abrirAjustes(sec = data.settings.nome ? 'horario' : 'perfil') {
   const d = $('#dlgAjustes'); if (!d.open) d.showModal();
 }
 function drawAjustes() {
-  const s = data.settings, T = [['perfil', 'Perfil', 'user'], ['horario', 'Jornada', 'briefcase'], ['extra', 'Hora extra', 'bolt'], ['atividades', 'Atividades', 'tag'], ['bichinho', 'Bichinho', 'paw'], ['dados', 'Dados', 'db']];
+  const s = data.settings, T = [['perfil', 'Perfil', 'user'], ['horario', 'Jornada', 'briefcase'], ['extra', 'Hora extra', 'bolt'], ['atividades', 'Atividades', 'tag'], ['bichinho', 'Bichinho', 'paw'], ['natal', 'Natal', 'tree'], ['dados', 'Dados', 'db']];
   let corpo = '';
   if (ajTab === 'perfil') {
     corpo = `<div class="f"><label for="ajNome">Nome de quem faz as horas</label><input class="line big" id="ajNome" data-a="nome" value="${esc(aj.nome)}" placeholder="Ex.: Ana Souza" autocomplete="name"></div>
       <p class="note">Aparece no topo da tela de registro e no cabeçalho do relatório em PDF.</p>`;
+  } else if (ajTab === 'natal') {
+    const c = natalCfg(), on = natal.ligado(), sw = (id, v, t, sub, dis = false) => `<button class="swt" id="${id}" role="switch" aria-checked="${v}"${dis ? ' disabled' : ''}><span class="swt-t"><b>${t}</b><small>${sub}</small></span><span class="swt-k" aria-hidden="true"></span></button>`;
+    corpo = `<div class="natal-aj">
+        <button class="btn pri natal-tocar" id="ajNatalTocar" ${on ? '' : 'disabled'}>${ic(natal.tocando ? 'stop' : 'bell')}${natal.tocando ? 'Parar a música' : 'Tocar Jingle Bells'}</button>
+        <p class="note" style="text-align:center;margin-top:6px">Os bichinhos param, põem o gorro e cantam junto. Também dá para tocar pelo sino lá em cima.</p>
+        ${sw('swNatal', on, 'Clima de Natal', c.ligado == null ? `Liga sozinho de 1º de dezembro a 6 de janeiro${natalEpoca() ? ' (ligado agora)' : ''}.` : 'Você escolheu. A escolha vale só para este aparelho.')}
+        ${sw('swNatalNeve', on && c.neve, 'Neve caindo', 'Flocos leves passando pela tela, sem atrapalhar os cliques.', !on)}
+        ${sw('swNatalSons', on && c.sons, 'Efeitos sonoros', 'Guizos ao iniciar o cronômetro, sininhos ao salvar e na árvore.', !on)}
+        ${c.ligado != null ? '<button class="btn" id="ajNatalAuto" style="margin-top:8px">Voltar ao automático (pela data)</button>' : ''}
+        <p class="note">Nada disso mexe nos seus registros. A música só toca quando você aperta para tocar.</p></div>`;
   } else if (ajTab === 'bichinho') {
     const p = petEd(), p1 = petCfg(), dois = petCfg2().ligado;
     const qual = `<div class="seg petqual" id="petQual"><button data-q="1" aria-pressed="${ajPet === 1}">${esc(p1.nome || 'Bichinho 1')}</button><button data-q="2" aria-pressed="${ajPet === 2}">${dois ? esc(petCfg2().nome || 'Bichinho 2') : '+ Segundo bichinho'}</button></div>`;
@@ -905,6 +924,11 @@ function bindAjustes() {
     if (e.target === d) return d.close();
     if (e.target.closest('[data-close]')) return d.close();
     const t = e.target.closest('[data-t]'); if (t) { ajTab = t.dataset.t; return drawAjustes(); }
+    if (e.target.closest('#swNatal')) { const on = !natal.ligado(); await natal.definir({ ligado: on }); if (on) { natal.efeito('guizos'); setTimeout(() => natal.efeito('plim'), 300); } return drawAjustes(); }
+    if (e.target.closest('#swNatalNeve')) { await natal.definir({ neve: !natalCfg().neve }); return drawAjustes(); }
+    if (e.target.closest('#swNatalSons')) { await natal.definir({ sons: !natalCfg().sons }); if (natalCfg().sons) natal.efeito('ding'); return drawAjustes(); }
+    if (e.target.closest('#ajNatalAuto')) { await natal.definir({ ligado: null }); return drawAjustes(); }
+    if (e.target.closest('#ajNatalTocar')) { natal.tocar(); return drawAjustes(); }
     const pr = e.target.closest('[data-i]');
     if (pr && e.target.closest('[data-del]')) { aj.turnos.splice(+pr.dataset.i, 1); return drawAjustes(); }
     const dy = e.target.closest('[data-d]');
@@ -990,6 +1014,8 @@ function bindGlobal() {
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
   $('#btnTema').onclick = () => { prefs.tema = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; savePrefs(); aplicarTema(); };
   $('#btnAjustes').onclick = () => abrirAjustes();
+  $('#btnNatal').onclick = () => natal.tocar();
+  document.addEventListener('natal:musica', () => { if ($('#dlgAjustes').open && ajTab === 'natal') drawAjustes(); });
   $('#btnCant').onclick = () => ($('#dlgCant').open ? $('#dlgCant').close() : abrirCant());
   bindCant();
   bindList($('#vReg')); bindList($('#vHist')); bindAjustes(); bindNovo(); bindAtv();

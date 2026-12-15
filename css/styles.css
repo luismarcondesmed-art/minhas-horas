@@ -1982,3 +1982,48 @@ body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); 
 @media (max-width: 640px) { .seg.fr { width: 100%; } .seg.fr button { flex: 1; justify-content: center; padding: 5px 6px; } }
 .months td.pd { color: var(--extra); } .months td.ok { color: var(--ok); }
 .months td.ok .ic { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* ---------- Natal (js/natal.js): só enfeite, nada bloqueia cliques ---------- */
+.natal-neve { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 35; }
+.natal-luzes { position: absolute; left: 0; right: 0; top: 100%; height: 26px; overflow: hidden; pointer-events: none; margin-top: -3px; }
+.natal-luzes svg { display: block; }
+.natal-luzes .lp { fill: var(--c); animation: natalPisca 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.37s); }
+:root[data-theme="dark"] .natal-luzes .lp { filter: drop-shadow(0 0 3px var(--c)); }
+.natal-tocando .natal-luzes .lp { animation-duration: .6s; }
+@keyframes natalPisca { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.natal .brand { position: relative; }
+.natal-gorro-marca { position: absolute; left: -13px; top: -9px; width: 28px; height: 19px; transform: rotate(-20deg); pointer-events: none; }
+.natal-gorro-marca svg { width: 100%; height: 100%; display: block; }
+.natal-monte { position: fixed; left: 0; right: 0; bottom: 0; height: calc(12px + var(--sa-b, 0px)); z-index: 38; pointer-events: none;
+  background: radial-gradient(ellipse 34px 12px at 34px 12px, var(--neve) 97%, transparent 100%) 0 0 / 68px 12px repeat-x, linear-gradient(var(--neve), var(--neve)) 0 12px / 100% 100% no-repeat;
+  filter: drop-shadow(0 -1px 1px rgba(90, 100, 160, .18)); --neve: #eef1fb; }
+:root[data-theme="dark"] .natal-monte { --neve: #dfe3f3; opacity: .9; }
+.natal-arvore { position: fixed; left: max(10px, var(--sa-l, 0px)); bottom: calc(6px + var(--sa-b, 0px)); width: 76px; height: 92px; z-index: 39; padding: 0; border: 0; background: none;
+  cursor: pointer; transform-origin: 50% 100%; -webkit-tap-highlight-color: transparent; }
+.natal-arvore svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.natal-arvore .estrela { transform-box: fill-box; transform-origin: center; animation: natalEstrela 3s ease-in-out infinite; }
+.natal-arvore .bolas circle { animation: natalPisca 3.4s ease-in-out infinite; }
+.natal-arvore .bolas circle:nth-child(2n) { animation-delay: -1.2s; } .natal-arvore .bolas circle:nth-child(3n) { animation-delay: -2.1s; }
+.natal-arvore.balanca { animation: natalBalanca .9s ease-in-out; }
+.natal-arvore:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+@keyframes natalEstrela { 0%, 100% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 0 #f6c53c); } 50% { transform: scale(1.12) rotate(8deg); filter: drop-shadow(0 0 5px #f6c53c); } }
+@keyframes natalBalanca { 25% { transform: rotate(-5deg); } 50% { transform: rotate(4deg); } 75% { transform: rotate(-2deg); } }
+@media (max-width: 640px) { .natal-arvore { width: 54px; height: 66px; } .natal-gorro-marca { display: none; } }
+.natal-sino[aria-pressed="true"] { color: var(--accent); background: var(--soft); }
+.natal-sino[aria-pressed="true"] svg { transform-origin: 50% 10%; animation: natalSino .5s ease-in-out infinite alternate; }
+@keyframes natalSino { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.natal-nota { position: fixed; z-index: 45; pointer-events: none; font: 600 22px/1 system-ui, sans-serif; text-shadow: 0 1px 0 #fff, 0 0 6px rgba(255, 255, 255, .7); animation: natalNota 1.8s ease-out both; }
+@keyframes natalNota { from { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: 1; } to { opacity: 0; transform: translate(var(--dx), -80px) rotate(14deg) scale(1.1); } }
+/* bichinho cantando: balança e abre a boca no ritmo */
+.pet.canta .pet-frente .pet-tudo { animation: natalCanta .6s ease-in-out infinite alternate !important; transform-origin: 50% 100%; }
+.pet.canta .pet-frente .pet-boca, .pet.canta .pet-frente .bx-sorriso, .pet.canta .pet-frente .bx-triste { opacity: 0 !important; }
+.pet.canta .pet-frente .bx-o { opacity: 1 !important; transform-box: fill-box; transform-origin: center; animation: natalBoca .3s ease-in-out infinite alternate; }
+@keyframes natalCanta { from { transform: rotate(-4deg) translateY(0); } to { transform: rotate(4deg) translateY(-2px); } }
+@keyframes natalBoca { from { transform: scale(.8, .5); } to { transform: scale(1.1, 1.35); } }
+.natal-aj .natal-tocar { display: flex; margin: 4px auto 0; }
+.natal-aj .swt { margin-top: 10px; }
+.swt[disabled] { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .natal-luzes .lp, .natal-arvore .estrela, .natal-arvore .bolas circle, .natal-sino svg, .pet.canta .pet-frente .pet-tudo { animation: none !important; }
+  .natal-nota { display: none; }
+}

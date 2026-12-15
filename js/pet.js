@@ -170,7 +170,7 @@ export function petSVG(tipo, cor, raca) {
 
 // ---------- Sons (sintetizados) ----------
 let PET_ctx = null;
-function petAudio() {
+export function petAudio() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
   PET_ctx = PET_ctx || new AC(); if (PET_ctx.state === 'suspended') PET_ctx.resume();
   return PET_ctx;
@@ -187,7 +187,7 @@ function petVoz(ctx, { t0, dur, freqs, tipo = 'sawtooth', filtro = 1200, q = 4, 
 }
 // Voz com formantes: fonte (dente de serra) passando por filtros que imitam a boca do bicho.
 // pitch e cada formante são listas de pontos ao longo da duração.
-function petFormante(ctx, { t0, dur, pitch, forms, vol = 0.14, vib = 0, vibHz = 6, tipo = 'sawtooth', am = 0, amHz = 24, ataque = 0.03 }) {
+function petFormante(ctx, { t0, dur, pitch, forms, vol = 0.14, vib = 0, vibHz = 6, tipo = 'sawtooth', am = 0, amHz = 24, ataque = 0.03, dest = null }) {
   const o = ctx.createOscillator(), mix = ctx.createGain(), g = ctx.createGain();
   o.type = tipo; mix.gain.value = 1;
   const rampa = (param, pts) => { param.setValueAtTime(pts[0], t0); pts.slice(1).forEach((v, i) => param.linearRampToValueAtTime(v, t0 + (dur * (i + 1)) / (pts.length - 1))); };
@@ -201,7 +201,7 @@ function petFormante(ctx, { t0, dur, pitch, forms, vol = 0.14, vib = 0, vibHz = 
   g.gain.setValueAtTime(vol, t0 + dur * 0.62); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   if (am) { const l = ctx.createOscillator(), lg = ctx.createGain(), base = ctx.createGain(); l.frequency.value = amHz; lg.gain.value = am; base.gain.value = 1 - am; l.connect(lg).connect(base.gain); mix.connect(base).connect(g); l.start(t0); l.stop(t0 + dur + 0.05); }
   else mix.connect(g);
-  g.connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+  g.connect(dest || ctx.destination); o.start(t0); o.stop(t0 + dur + 0.05);
 }
 // Sopro / ruído filtrado (fungada, bufada, latido áspero, água).
 function petSopro(ctx, { t0, dur, filtro = 1200, filtro2, q = 1, vol = 0.1, tipo = 'bandpass', ataque = 0.01 }) {
@@ -260,6 +260,22 @@ export function petSom(tipo, variante) {
     // "mi-a-u": formantes vão de i para a para u
     else petFormante(ctx, { t0: t, dur: 0.62, pitch: [520 * k, 820 * k, 760 * k, 470 * k], forms: [[[350, 850, 750, 420], 5, 1], [[2300, 1500, 1200, 850], 7, 0.55]], vol: 0.16, vib: 10, vibHz: 6 });
   }
+}
+
+// Uma nota cantada na voz do bicho (usada na música de Natal). freq em Hz; dest = ganho geral da música.
+export function petCantar(tipo, { t0, freq, dur, vol = 0.1, dest = null }) {
+  const ctx = petAudio(); if (!ctx) return;
+  const d = Math.max(0.08, dur), f = freq;
+  if (tipo === 'cachorro') // "au-u" uma oitava abaixo
+    petFormante(ctx, { t0, dur: d, pitch: [f * 0.47, f * 0.5, f * 0.5], forms: [[[480, 820, 620], 3, 1], [[1150, 1450, 1050], 5, 0.55]], vol: vol * 1.15, ataque: 0.012, vib: 4, vibHz: 6, dest });
+  else if (tipo === 'passaro') // assobio uma oitava acima
+    petFormante(ctx, { t0, dur: d, pitch: [f * 1.9, f * 2, f * 2], forms: [[[f * 2.3, f * 2.4], 1.2, 1]], tipo: 'sine', vol: vol * 0.9, ataque: 0.01, vib: 18, vibHz: 9, dest });
+  else if (tipo === 'coelho') // guinchinho
+    petFormante(ctx, { t0, dur: d * 0.8, pitch: [f * 1.98, f * 2, f * 1.96], forms: [[[1900, 2300], 2, 1]], tipo: 'triangle', vol: vol * 0.85, ataque: 0.01, dest });
+  else if (tipo === 'cavalo') // relinchinho afinado
+    petFormante(ctx, { t0, dur: d, pitch: [f * 0.5, f, f * 0.98], forms: [[[700, 1150, 950], 4, 1], [[1700, 2300, 1900], 6, 0.45]], vol: vol * 0.9, vib: 26, vibHz: 12, ataque: 0.03, dest });
+  else // gato: "mi-a-u" afinado
+    petFormante(ctx, { t0, dur: d, pitch: [f * 0.94, f, f * 0.99], forms: [[[380, 850, 600], 5, 1], [[2200, 1450, 950], 7, 0.5]], vol, vib: 7, vibHz: 5.5, ataque: 0.02, dest });
 }
 
 // ---------- Corações ----------
@@ -1162,6 +1178,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
   // Quando ninguém mexe no site por um tempo, ele fica mais ativo: visita móveis, brinca, corre.
   function escolher() {
     if (reduzir.matches) return parar(8000);
+    if (el.classList.contains('canta')) return setModo('parado', 1500); // cantando a música de Natal: fica no lugar
     const sorteia = (l) => l[Math.floor(Math.random() * l.length)];
     const oc = ocioso(), itens = (cfg.itens || []).filter((i) => PET_ITENS[i.k] && itensEl.get(i.id));
     const moveis = itens.filter((i) => PET_ITENS[i.k].grupo === 'movel'), brinq = itens.filter((i) => PET_ITENS[i.k].grupo === 'brinquedo');
@@ -1828,6 +1845,7 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
   }
   // Resposta quando o outro bichinho chama para brincar.
   function convite(tipo, de, arg) {
+    if (el.classList.contains('canta') && tipo !== 'cancela' && tipo !== 'solta') return false;
     if (!ativo) return false;
     const I = de.info(), s0 = amigo;
     if (tipo === 'solta') { if (amigo && amigo.com === de && amigo.tipo !== 'acompanhar') { const din = alvo?.dinamico; amigo = null; el.classList.remove('na-briga'); if (din) { alvo = null; parar(1500); } } return true; }
@@ -1918,6 +1936,16 @@ export function createPetWorld({ el, chao, salvar, aviso, segundo = false }) {
       else if (tipo === 'atento') { if (modo === 'dormindo') setModo('parado', 2000); gesto('olha'); }
     },
     brincar(k) { if (jogo) fimJogo(); if (amigo) fimAmigo(true); ({ bola, cacar, bolhas })[k]?.(); },
+    // Para no lugar e canta (Natal): fica de frente, balança e abre a boca no ritmo.
+    cantar(ms) {
+      if (!ativo || segurado || caindo) return false;
+      if (jogo) fimJogo(); if (amigo) fimAmigo(true);
+      alvo = null; v = 0; setModo('parado', ms); el.classList.add('canta'); clearTimeout(api.cantaT);
+      api.cantaT = setTimeout(() => el.classList.remove('canta'), ms); return true;
+    },
+    letra(texto, ms = 2400) { if (ativo && !segurado) balao(null, texto, ms); },
+    pararCanto() { clearTimeout(api.cantaT); el.classList.remove('canta'); if (modo === 'parado') setModo('parado', 400); },
+    get el() { return el; }, get tipo() { return cfg.tipo; }, get ativo() { return ativo; },
     arrumar(sim) { editando = sim; chaveItens = ''; desenharItens(); },
     get editando() { return editando; },
   };
