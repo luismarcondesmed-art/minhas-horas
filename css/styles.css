@@ -2059,3 +2059,66 @@ body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); 
   .dlg:not(.cant) .dlg-tabs button .ic { width: 20px; height: 20px; }
   .dlg:not(.cant) .dlg-tabs button span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 }
+
+/* ======== v28: design integrado ========
+   Uma só linguagem para as duas abas, os pop-ups e o tema de Natal:
+   - linhas de seção: um traço fino lavanda (--regua) no lugar do traço preto;
+   - cartões: mesmo raio, borda e sombra; selecionado = borda lavanda + fundo levemente lavanda;
+   - barra da jornada em lavanda (previsto) + framboesa (extra), como no resto do app;
+   - Natal: pisca-pisca nas cores da paleta, neve mais discreta no escuro. */
+:root {
+  --regua: color-mix(in srgb, var(--accent) 34%, var(--line));
+  --r-card: 16px; --r-mini: 12px;
+  --sombra-card: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -12px color-mix(in srgb, var(--accent) 35%, transparent);
+  --sel-bg: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  --nl1: #c8324f; --nl2: #2e8a62; --nl3: #d9a13a; --nl4: #6a4fc4; --nl5: #c2508a; --nl-fio: #8a7f9c;
+}
+:root[data-theme="dark"] { --nl1: #ff8a9b; --nl2: #8fdcb3; --nl3: #f5cf7a; --nl4: #c7b4ff; --nl5: #f3a5c8; --nl-fio: #6d6382; }
+
+/* linhas de seção */
+.today-h, .dh, .months th { border-bottom-color: var(--regua); }
+.resumo { border-top-color: var(--regua); }
+.today-h { padding-bottom: 10px; }
+.dh { padding-bottom: 6px; }
+.day { margin-top: 30px; }
+.today { margin-top: 40px; }
+.dh .n { font-size: 16.5px; }
+
+/* barra da jornada: lavanda = previsto, framboesa = extra */
+.meter { height: 6px; border-radius: 999px; overflow: hidden; background: var(--soft); }
+.meter i { background: var(--accent); }
+.meter i.x { background: var(--extra); }
+
+/* cartões da página */
+.tile, .kp, .reiv { border-radius: var(--r-card); border-color: var(--line); background: var(--surface); box-shadow: var(--sombra-card); }
+.kp { border-radius: 14px; }
+.tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.pa { border-bottom-color: var(--line); }
+
+/* cartões e opções dentro dos pop-ups: mesmo raio e o mesmo "selecionado" */
+.swt, .natal-musicas button { border-radius: 14px; }
+.pettipo, .raca, .cc, .natal-musicas button { border-radius: var(--r-mini); }
+.pettipo[aria-pressed="true"], .raca[aria-pressed="true"], .natal-musicas button[aria-pressed="true"] {
+  border-color: var(--accent); background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink); }
+.natal-musicas button[aria-pressed="true"] .ic { color: var(--accent); }
+.pettipo:hover, .raca:hover, .cc:hover, .natal-musicas button:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.swt[aria-checked="true"] { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+
+/* Cantinho: as 6 abas cabem no painel (antes "Opções" ficava cortada) */
+.cant .dlg-tabs { gap: 0; justify-content: space-between; }
+.cant .dlg-tabs button { font-size: 13px; padding: 7px 4px; }
+.cant .dlg-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); }
+
+/* Aviso: no celular fica acima da faixa do bichinho, sem cobrir o bicho */
+@media (max-width: 640px) {
+  body:has(.pet:not([hidden])) .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+
+/* Natal combinando com o resto: fio e luzes da paleta, neve suave no escuro */
+.natal-luzes .lp { fill: var(--c); }
+:root[data-theme="dark"] .natal-luzes .lp { filter: drop-shadow(0 0 3px var(--c)); }
+:root[data-theme="dark"] .natal-monte { --neve: #cfc7e4; opacity: .55; }
+.natal-monte { --neve: color-mix(in srgb, var(--accent) 7%, #f3f1fa); }
+.natal-sino[aria-pressed="true"] { color: var(--accent); background: var(--sel-bg); }
+.meter-l { align-items: center; margin-top: 6px; gap: 10px; }
+.meter-l .tagd { margin-top: 0; }

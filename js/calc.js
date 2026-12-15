@@ -30,8 +30,9 @@ export const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d
 export const parseISO = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const hm2min = (s) => { const [h, m] = (s || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 export const fmtH = (min) => {
+  min = Math.round(Number(min) || 0); // arredonda antes do sinal: -0,4 min vira "0h00", não "-0h00"
   const sign = min < 0 ? '-' : '';
-  min = Math.abs(Math.round(min));
+  min = Math.abs(min);
   return `${sign}${Math.floor(min / 60)}h${pad(min % 60)}`;
 };
 export const fmtBRL = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -166,7 +167,8 @@ export function expandirPeriodos(entries, settings) {
 // "100", "100,5", "100:30", "100h30", "2h" → minutos
 export function horasParaMin(txt) {
   const t = String(txt || '').trim().toLowerCase().replace(/\s+/g, '');
-  let m = t.match(/^(\d+)(?:[:h](\d{1,2})?)?(?:m(?:in)?)?$/); if (m) return Number(m[1]) * 60 + Number(m[2] || 0);
+  let m = t.match(/^(\d+)m(?:in)?$/); if (m) return Number(m[1]); // "90min" ou "45m" = minutos (antes virava 90 horas)
+  m = t.match(/^(\d+)(?:[:h](\d{1,2})?)?(?:m(?:in)?)?$/); if (m) return Number(m[1]) * 60 + Number(m[2] || 0);
   m = t.match(/^(\d+)[.,](\d+)h?$/); if (m) return Math.round(Number(`${m[1]}.${m[2]}`) * 60);
   return 0;
 }
@@ -180,13 +182,14 @@ export function overlaps(a, b) {
 }
 
 // CSV (separador ';', abre direto no Excel em PT-BR)
-export const CSV_HEADER = ['data', 'inicio', 'fim', 'pausa_min', 'atividade', 'descricao', 'horas', 'reivindicado_em'];
+export const CSV_HEADER = ['data', 'inicio', 'fim', 'pausa_min', 'atividade', 'descricao', 'horas', 'reivindicado_em', 'periodo_ate'];
 export function toCSV(entries, settings) {
   const esc = (v) => { v = String(v ?? ''); return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   const lines = [CSV_HEADER.join(';')];
   for (const e of entries) {
     lines.push([e.data.split('-').reverse().join('/'), e.inicio, e.fim, e.pausaMin || 0, catById(settings, e.categoriaId)?.nome || '',
-      e.descricao || '', (entryMinutes(e) / 60).toFixed(2).replace('.', ','), e.reivindicado ? e.reivindicado.split('-').reverse().join('/') : ''].map(esc).join(';'));
+      e.descricao || '', (entryMinutes(e) / 60).toFixed(2).replace('.', ','), e.reivindicado ? e.reivindicado.split('-').reverse().join('/') : '',
+      e.tipo === 'periodo' ? (e.ate || e.data).split('-').reverse().join('/') : ''].map(esc).join(';'));
   }
   return lines.join('\r\n');
 }
@@ -206,14 +209,17 @@ export function parseCSV(text) {
 }
 export function normDate(s) {
   s = (s || '').trim();
-  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-  if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(m[2])}-${pad(m[1])}`; }
-  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  return m ? `${m[1]}-${pad(m[2])}-${pad(m[3])}` : null;
+  let y, mo, d;
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+  if (m) [, d, mo, y] = m; else if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, mo, d] = m; else return null;
+  if (y.length === 2) y = '20' + y;
+  const iso = `${y}-${pad(mo)}-${pad(d)}`;
+  return toISO(parseISO(iso)) === iso ? iso : null; // recusa datas que não existem (31/02, 00/13…)
 }
 export function normTime(s) {
   const m = (s || '').trim().match(/^(\d{1,2})[:hH](\d{2})?/);
-  return m ? `${pad(m[1])}:${m[2] || '00'}` : null;
+  if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return null;
+  return `${pad(m[1])}:${m[2] || '00'}`;
 }
 
 // ---------- Períodos (semana / mês / ano) ----------

@@ -78,3 +78,19 @@ test('reivindicação: registros antigos ficam pendentes; marcados somam em reiv
   assert.equal(r2.extraMin, 120); assert.equal(r2.reivMin, 24); assert.equal(r2.pendMin, 96);
   assert.match(toCSV(es, DEFAULT_SETTINGS), /reivindicado_em[\s\S]*;10\/12\/2026/);
 });
+test('normalização recusa datas e horas impossíveis', () => {
+  assert.equal(normDate('31/02/2026'), null); assert.equal(normDate('2026-13-01'), null);
+  assert.equal(normDate('5/1/26'), '2026-01-05'); assert.equal(normDate('2026-1-5'), '2026-01-05');
+  assert.equal(normTime('25:00'), null); assert.equal(normTime('8:75'), null); assert.equal(normTime('18:30:00'), '18:30');
+});
+test('total de horas digitado: minutos escritos com "m" ou "min"', async () => {
+  const { horasParaMin, fmtH } = await import('../js/calc.js');
+  assert.equal(horasParaMin('100'), 6000); assert.equal(horasParaMin('12:30'), 750); assert.equal(horasParaMin('2h'), 120);
+  assert.equal(horasParaMin('1,5'), 90); assert.equal(horasParaMin('90min'), 90); assert.equal(horasParaMin('45m'), 45);
+  assert.equal(fmtH(-0.4), '0h00'); assert.equal(fmtH(-90), '-1h30');
+});
+test('backup CSV guarda o lançamento de período', async () => {
+  const { toCSV } = await import('../js/calc.js');
+  const csv = toCSV([{ tipo: 'periodo', data: '2026-01-01', ate: '2026-06-30', minutos: 6000, inicio: '—', fim: '—', descricao: 'x' }], DEFAULT_SETTINGS);
+  const r = parseCSV(csv); assert.equal(r[0].at(-1), 'periodo_ate'); assert.equal(r[1].at(-1), '30/06/2026'); assert.equal(r[1][6], '100,00');
+});
