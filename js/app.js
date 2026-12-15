@@ -850,13 +850,16 @@ function drawAjustes() {
   } else if (ajTab === 'natal') {
     const c = natalCfg(), on = natal.ligado(), sw = (id, v, t, sub, dis = false) => `<button class="swt" id="${id}" role="switch" aria-checked="${v}"${dis ? ' disabled' : ''}><span class="swt-t"><b>${t}</b><small>${sub}</small></span><span class="swt-k" aria-hidden="true"></span></button>`;
     corpo = `<div class="natal-aj">
-        <button class="btn pri natal-tocar" id="ajNatalTocar" ${on ? '' : 'disabled'}>${ic(natal.tocando ? 'stop' : 'bell')}${natal.tocando ? 'Parar a música' : 'Tocar Jingle Bells'}</button>
-        <p class="note" style="text-align:center;margin-top:6px">Os bichinhos param, põem o gorro e cantam junto. Também dá para tocar pelo sino lá em cima.</p>
+        <button class="btn pri natal-tocar" id="ajNatalTocar" ${on ? '' : 'disabled'}>${ic(natal.tocando ? 'stop' : 'bell')}${natal.tocando ? 'Parar a música' : 'Tocar músicas aleatórias'}</button>
+        <p class="note" style="text-align:center;margin-top:6px">Os bichinhos param e cantam juntos. Também dá para tocar pelo sino lá em cima, ou escolher uma:</p>
+        <div class="natal-musicas">${natal.MUSICAS.map((m) => `<button data-musica="${m.id}" aria-pressed="${natal.musica === m.id}" ${on ? '' : 'disabled'}>${ic(natal.musica === m.id ? 'stop' : 'play')}${esc(m.nome)}</button>`).join('')}</div>
+        ${sw('swNatalSeq', on && c.sequencia, 'Uma música atrás da outra', 'Depois de cada música, sorteia a próxima até você parar.', !on)}
+        <div class="f" style="margin-top:12px"><label>Fantasia dos bichinhos</label><div class="seg" id="natalAces"><button data-aces="gorro" aria-pressed="${c.acessorio !== 'rena'}">🎅 Gorro</button><button data-aces="rena" aria-pressed="${c.acessorio === 'rena'}">🦌 Rena</button></div></div>
         ${sw('swNatal', on, 'Clima de Natal', c.ligado == null ? `Liga sozinho de 1º de dezembro a 6 de janeiro${natalEpoca() ? ' (ligado agora)' : ''}.` : 'Você escolheu. A escolha vale só para este aparelho.')}
         ${sw('swNatalNeve', on && c.neve, 'Neve caindo', 'Flocos leves passando pela tela, sem atrapalhar os cliques.', !on)}
-        ${sw('swNatalSons', on && c.sons, 'Efeitos sonoros', 'Guizos ao iniciar o cronômetro, sininhos ao salvar e na árvore.', !on)}
+        ${sw('swNatalSons', on && c.sons, 'Efeitos sonoros', 'Guizos ao iniciar o cronômetro, sininhos ao salvar, na árvore e um sininho diferente para cada bicho.', !on)}
         ${c.ligado != null ? '<button class="btn" id="ajNatalAuto" style="margin-top:8px">Voltar ao automático (pela data)</button>' : ''}
-        <p class="note">Nada disso mexe nos seus registros. A música só toca quando você aperta para tocar.</p></div>`;
+        <p class="note">Ao lado da árvore tem um presente: a cada 3 horas chega um novo com uma surpresa. Nada disso mexe nos seus registros, e a música só toca quando você aperta para tocar.</p></div>`;
   } else if (ajTab === 'bichinho') {
     const p = petEd(), p1 = petCfg(), dois = petCfg2().ligado;
     const qual = `<div class="seg petqual" id="petQual"><button data-q="1" aria-pressed="${ajPet === 1}">${esc(p1.nome || 'Bichinho 1')}</button><button data-q="2" aria-pressed="${ajPet === 2}">${dois ? esc(petCfg2().nome || 'Bichinho 2') : '+ Segundo bichinho'}</button></div>`;
@@ -929,6 +932,9 @@ function bindAjustes() {
     if (e.target.closest('#swNatalSons')) { await natal.definir({ sons: !natalCfg().sons }); if (natalCfg().sons) natal.efeito('ding'); return drawAjustes(); }
     if (e.target.closest('#ajNatalAuto')) { await natal.definir({ ligado: null }); return drawAjustes(); }
     if (e.target.closest('#ajNatalTocar')) { natal.tocar(); return drawAjustes(); }
+    const mu = e.target.closest('[data-musica]'); if (mu) { if (natal.musica === mu.dataset.musica) natal.parar(); else natal.tocar(mu.dataset.musica); return drawAjustes(); }
+    if (e.target.closest('#swNatalSeq')) { await natal.definir({ sequencia: !natalCfg().sequencia }); return drawAjustes(); }
+    const ac = e.target.closest('[data-aces]'); if (ac) { await natal.definir({ acessorio: ac.dataset.aces }); return drawAjustes(); }
     const pr = e.target.closest('[data-i]');
     if (pr && e.target.closest('[data-del]')) { aj.turnos.splice(+pr.dataset.i, 1); return drawAjustes(); }
     const dy = e.target.closest('[data-d]');
