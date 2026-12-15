@@ -54,7 +54,8 @@ export function createLocalStore() {
 // numa área privada de quem está usando (data/users/<id>). Abre igual em qualquer aparelho logado no Claude.
 export function createArtifactStore(db, uid) {
   const col = db.collection('data/users/' + uid);
-  let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null, listener = null, loaded = false;
+  let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null, listener = null, loaded = false, liberar;
+  const carregou = new Promise((r) => (liberar = r));
   const emit = () => listener?.({ entries, settings, ponto, loaded });
   const queue = new Map(); // uma escrita por vez por documento
   const write = (id, fn) => { const prev = queue.get(id) || Promise.resolve();
@@ -68,11 +69,12 @@ export function createArtifactStore(db, uid) {
       else if (d.id === 'ponto') pt = v.ponto || null;
       else if (d.id.startsWith('r-')) es.push({ id: d.id.slice(2), ...v });
     }
-    entries = es; settings = { ...DEFAULT_SETTINGS, ...st }; ponto = pt; emit();
+    entries = es; settings = { ...DEFAULT_SETTINGS, ...st }; ponto = pt; liberar(); emit();
   }, (e) => { console.error(e); store.onError?.(e); });
   const store = {
     mode: 'claude',
     user: null,
+    pronto: () => Promise.race([carregou, new Promise((r) => setTimeout(r, 8000))]),
     subscribe(cb) { listener = cb; emit(); return unsub; },
     async saveEntry(e) { const id = e.id || newId(); await write('r-' + id, () => col.doc('r-' + id).set(clean(e))); return id; },
     async saveMany(list) { for (const e of list) await this.saveEntry(e); },
@@ -106,13 +108,17 @@ export async function createCloudStore(config, { onAuth }) {
   let uid = null, unsubs = [], listener = null;
   let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null;
   const emit = () => listener?.({ entries, settings, ponto });
+  // Os ajustes só são gravados depois que os da nuvem chegaram. Sem isso, um clique logo ao abrir
+  // (ou o bichinho guardando algo) gravava os ajustes padrão por cima dos verdadeiros (atividades, nome…).
+  let liberar = null, carregou = new Promise((r) => (liberar = r));
+  const aguardarAjustes = () => Promise.race([carregou, new Promise((r) => setTimeout(r, 8000))]);
 
   const attach = () => {
     unsubs.forEach((u) => u()); unsubs = [];
     if (!uid) return;
     unsubs.push(fs.onSnapshot(fs.doc(db, 'users', uid), (snap) => {
       settings = { ...DEFAULT_SETTINGS, ...(snap.data()?.settings || {}) };
-      ponto = snap.data()?.ponto || null; emit();
+      ponto = snap.data()?.ponto || null; liberar?.(); emit();
     }));
     unsubs.push(fs.onSnapshot(fs.collection(db, 'users', uid, 'registros'), (snap) => {
       entries = snap.docs.map((d) => ({ id: d.id, ...d.data() })); emit();
@@ -163,6 +169,7 @@ export async function createCloudStore(config, { onAuth }) {
       }
     },
     async deleteEntry(id) { await fs.deleteDoc(fs.doc(db, 'users', uid, 'registros', id)); },
+    pronto: () => aguardarAjustes(),
     async saveSettings(st) { await fs.setDoc(fs.doc(db, 'users', uid), { settings: st }, { merge: true }); },
     // Cronômetro em andamento fica na nuvem: começa no celular, para no PC.
     async savePonto(p) { await fs.setDoc(fs.doc(db, 'users', uid), { ponto: p }, { merge: true }); },
@@ -172,6 +179,7 @@ export async function createCloudStore(config, { onAuth }) {
     uid = u?.uid || null;
     store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL, anonimo: u.isAnonymous, apelido: u.email?.endsWith('@' + APELIDO_DOM) ? u.email.split('@')[0] : null } : null;
     entries = []; settings = { ...DEFAULT_SETTINGS }; ponto = null;
+    carregou = new Promise((r) => (liberar = r));
     attach();
     onAuth?.(store.user);
     emit();

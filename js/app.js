@@ -110,6 +110,7 @@ function aplicarTema() {
   $('#btnTema').title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
 }
 aplicarTema();
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (!prefs.tema) aplicarTema(); });
 
 /* ---------- Natal ---------- */
 // Enfeites, neve, sons e a música dos bichinhos. Preferência só deste aparelho (não sincroniza e não mexe nos registros).
@@ -208,7 +209,7 @@ const petCfg = () => ({ ...PET_PADRAO, ...(data.settings.pet || {}) });
 // Segundo bichinho: tem bicho, cor, nome, fome e treino próprios; divide o cantinho e as opções com o primeiro.
 const PET2_PADRAO = (p) => (p.tipo === 'gato' ? { tipo: 'cachorro', raca: 'caramelo', cor: '#d9963f' } : { tipo: 'gato', cor: 'frajola', raca: '' });
 const petCfg2 = () => { const p = petCfg(), d = { ...PET2_PADRAO(p), ...(p.dois || {}) }; return { ...p, seguir: false, ligado: !!d.ligado, tipo: d.tipo, cor: d.cor, raca: d.raca || '', nome: d.nome || '', comeuEm: d.comeuEm, peso: d.peso || 0, pesoEm: d.pesoEm, treino: d.treino || {} }; };
-async function savePet2(patch) { const { itens, ...resto } = patch, p = petCfg(); await store.saveSettings({ ...data.settings, pet: { ...p, ...(itens ? { itens } : {}), dois: { ...PET2_PADRAO(p), ...(p.dois || {}), ...resto } } }); }
+async function savePet2(patch) { await store.pronto?.(); const { itens, ...resto } = patch, p = petCfg(); await store.saveSettings({ ...data.settings, pet: { ...p, ...(itens ? { itens } : {}), dois: { ...PET2_PADRAO(p), ...(p.dois || {}), ...resto } } }); }
 let mundo = null, mundo2 = null;
 const doisAtivo = () => !!(mundo2 && mundo2.info().ativo);
 function renderPet(esconder) {
@@ -239,7 +240,7 @@ function carinho(el, tipo, som) {
   clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove('feliz'), 900);
   petCoracoes(el); navigator.vibrate?.(10);
 }
-async function savePet(patch) { await store.saveSettings({ ...data.settings, pet: { ...petCfg(), ...patch } }); }
+async function savePet(patch) { await store.pronto?.(); await store.saveSettings({ ...data.settings, pet: { ...petCfg(), ...patch } }); }
 
 // ---------- Cantinho do bichinho ----------
 const icoItem = (d) => (d.frenteSvg ? `<span class="ico-dupla">${d.svg}${d.frenteSvg}</span>` : d.svg);
@@ -420,7 +421,7 @@ function renderReg() {
     <section class="today">
       <div class="today-h"><h2>${ic('sun')}Hoje</h2><span class="tot pill">${ic('clock')}<span id="totHoje"></span></span></div>
       <div class="meter" id="meter"></div><div class="meter-l" id="meterL"></div>
-      <div class="rows">${doDia.map(rowHTML).join('')}</div>
+      <div class="rows">${doDia.map((e) => rowHTML(e)).join('')}</div>
       ${!doDia.length ? vazio('Nenhum registro hoje ainda.', 'timer', '<small>Use o cronômetro ou um dos botões acima.</small>') : ''}
     </section>`;
   const desc = $('#tDesc');
@@ -689,9 +690,12 @@ function exportar() {
 let nv = null;
 function abrirNovo(iso = hojeISO(), modo = 'horario') {
   const ts = turnosDoDia(parseISO(iso).getDay(), data.settings);
-  const ult = data.entries.filter((e) => e.data === iso).sort((a, b) => b.fim.localeCompare(a.fim))[0];
+  // Sugere começar onde o último registro do dia terminou (lançamentos de período não têm horário: ficam de fora).
+  const ult = data.entries.filter((e) => e.data === iso && !e.origem && e.minutos == null).sort((a, b) => b.fim.localeCompare(a.fim))[0];
   const inicio = ult?.fim || ts[0]?.inicio || '08:00';
-  const fim = iso === hojeISO() && nowHM() > inicio ? nowHM() : ts.find((t) => t.fim > inicio)?.fim || '17:00';
+  let fim = iso === hojeISO() && nowHM() > inicio ? nowHM() : ts.find((t) => t.fim > inicio)?.fim || '17:00';
+  // Nunca sugerir um fim antes do início (virava "20h00, termina no dia seguinte"): sugere 1 hora depois.
+  if (fim <= inicio) { const m = Math.min(hm2min(inicio) + 60, 23 * 60 + 59); fim = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
   const y = new Date().getFullYear();
   nv = { id: newId(), data: iso, inicio, fim, pausaMin: 0, categoriaId: prefs.catId || '', descricao: '', modo, pde: nv?.pde || `${y}-01-01`, pate: nv?.pate || `${y}-06-30`, horas: '' };
   drawNovo(); const d = $('#dlgNovo'); if (!d.open) d.showModal();
@@ -964,7 +968,7 @@ function bindAjustes() {
     if (mv) { const id = mv.closest('[data-cat]').dataset.cat, cats = [...data.settings.categorias], i = cats.findIndex((c) => c.id === id), j = i + Number(mv.dataset.mv);
       if (j < 0 || j >= cats.length) return; [cats[i], cats[j]] = [cats[j], cats[i]];
       await store.saveSettings({ ...data.settings, categorias: cats }); drawAjustes(); return; }
-    if (e.target.closest('#expAll')) return download('horas-todos-os-registros.csv', toCSV([...data.entries].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)), data.settings));
+    if (e.target.closest('#expAll')) return download('horas-todos-os-registros.csv', toCSV([...brutos].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)), data.settings));
     if (e.target.closest('#sair')) {
       const b = e.target.closest('#sair');
       if (conta?.anonimo && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Sair mesmo? Sem conta Google os dados se perdem'; return; }
@@ -997,7 +1001,7 @@ async function importCSV(file) {
   const rows = parseCSV(await file.text()); if (!rows.length) return toast('Arquivo vazio');
   const head = rows[0].map((h) => h.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''));
   const col = (...n) => head.findIndex((h) => n.some((x) => h.startsWith(x)));
-  const ix = { data: col('data', 'dia'), ini: col('inicio', 'entrada'), fim: col('fim', 'saida', 'termino'), pausa: col('pausa', 'intervalo'), cat: col('atividade', 'cliente', 'categoria'), desc: col('descricao', 'obs'), reiv: col('reivindicado') };
+  const ix = { data: col('data', 'dia'), ini: col('inicio', 'entrada'), fim: col('fim', 'saida', 'termino'), pausa: col('pausa', 'intervalo'), cat: col('atividade', 'cliente', 'categoria'), desc: col('descricao', 'obs'), reiv: col('reivindicado'), ate: col('periodo_ate'), horas: col('horas') };
   if (ix.data < 0 || ix.ini < 0 || ix.fim < 0) return toast('A planilha precisa das colunas data, inicio e fim');
   const antes = data.settings, cats = [...(antes.categorias || [])];
   const catId = (nome) => { nome = (nome || '').trim(); if (!nome) return '';
@@ -1006,13 +1010,17 @@ async function importCSV(file) {
   const list = []; let ruins = 0;
   for (const r of rows.slice(1)) {
     const d = normDate(r[ix.data]), i = normTime(r[ix.ini]), f = normTime(r[ix.fim]);
+    const comum = { id: newId(), categoriaId: ix.cat >= 0 ? catId(r[ix.cat]) : '', descricao: ix.desc >= 0 ? r[ix.desc] : '', reivindicado: ix.reiv >= 0 ? normDate(r[ix.reiv]) || (/^(sim|s|x|1)$/i.test((r[ix.reiv] || '').trim()) ? hojeISO() : '') : '' };
+    // Lançamento de um total num período (vem do próprio backup: coluna periodo_ate + horas em decimal)
+    const ate = ix.ate >= 0 ? normDate(r[ix.ate]) : null, min = ix.horas >= 0 ? Math.round(Number(String(r[ix.horas] || '').replace(',', '.')) * 60) || 0 : 0;
+    if (d && ate && ate >= d && min > 0) { list.push({ ...comum, tipo: 'periodo', data: d, ate, minutos: min, inicio: '—', fim: '—', pausaMin: 0 }); continue; }
     if (!d || !i || !f) { ruins++; continue; }
-    list.push({ id: newId(), data: d, inicio: i, fim: f, pausaMin: ix.pausa >= 0 ? Number(r[ix.pausa]) || 0 : 0, categoriaId: ix.cat >= 0 ? catId(r[ix.cat]) : '', descricao: ix.desc >= 0 ? r[ix.desc] : '', reivindicado: ix.reiv >= 0 ? normDate(r[ix.reiv]) || (/^(sim|s|x|1)$/i.test((r[ix.reiv] || '').trim()) ? hojeISO() : '') : '' });
+    list.push({ ...comum, data: d, inicio: i, fim: f, pausaMin: ix.pausa >= 0 ? Number(r[ix.pausa]) || 0 : 0 });
   }
   if (!list.length) return toast('Nenhuma linha válida encontrada');
   if (cats.length !== (antes.categorias || []).length) await store.saveSettings({ ...antes, categorias: cats });
   await store.saveMany(list);
-  toast(`${list.length} registros importados${ruins ? ` (${ruins} linhas ignoradas)` : ''}`, 'Desfazer', async () => { for (const e of list) await store.deleteEntry(e.id); });
+  toast(`${list.length} ${list.length === 1 ? 'registro importado' : 'registros importados'}${ruins ? ` (${ruins} ${ruins === 1 ? 'linha ignorada' : 'linhas ignoradas'})` : ''}`, 'Desfazer', async () => { for (const e of list) await store.deleteEntry(e.id); });
 }
 
 /* ---------- Ligações gerais ---------- */

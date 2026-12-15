@@ -293,15 +293,15 @@ export function createNatal({ cfg, salvar, mundos, toast }) {
     const top = document.querySelector('.top'); if (!top) return;
     let el = top.querySelector('.natal-luzes');
     if (!el) { el = document.createElement('div'); el.className = 'natal-luzes'; el.setAttribute('aria-hidden', 'true'); top.appendChild(el); }
-    const W = Math.max(320, window.innerWidth), passo = W < 640 ? 44 : 56, n = Math.ceil(W / passo) + 1, cores = ['#e23b46', '#2fa36b', '#f2b630', '#4a8ff0', '#e86fb4'];
+    const W = Math.max(320, window.innerWidth), passo = W < 640 ? 44 : 56, n = Math.ceil(W / passo) + 1, cores = ['var(--nl1)', 'var(--nl2)', 'var(--nl3)', 'var(--nl4)', 'var(--nl5)']; // cores no CSS, combinando com a paleta de cada tema
     let fio = 'M0 2', bol = '';
     for (let i = 0; i < n; i++) {
       const x0 = i * passo, xm = x0 + passo / 2, x1 = x0 + passo;
       fio += ` Q${xm} 14 ${x1} 2`;
       const by = 8 + 2;
-      bol += `<g class="lz" style="--i:${i % 7};--c:${cores[i % cores.length]}"><rect x="${xm - 2.5}" y="${by - 2}" width="5" height="4" rx="1" fill="#6b5a4a"/><ellipse class="lp" cx="${xm}" cy="${by + 6}" rx="4.2" ry="6"/></g>`;
+      bol += `<g class="lz" style="--i:${i % 7};--c:${cores[i % cores.length]}"><rect x="${xm - 2.5}" y="${by - 2}" width="5" height="4" rx="1" fill="var(--nl-fio)"/><ellipse class="lp" cx="${xm}" cy="${by + 6}" rx="4.2" ry="6"/></g>`;
     }
-    el.innerHTML = `<svg viewBox="0 0 ${W} 26" width="${W}" height="26" preserveAspectRatio="xMinYMin meet"><path d="${fio}" fill="none" stroke="#4d5a3f" stroke-width="1.6"/>${bol}</svg>`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} 26" width="${W}" height="26" preserveAspectRatio="xMinYMin meet"><path d="${fio}" fill="none" stroke="var(--nl-fio)" stroke-width="1.4"/>${bol}</svg>`;
   }
   const GORRO_MARCA = '<svg viewBox="0 0 60 40" aria-hidden="true"><path d="M6 32 C10 14 24 4 38 6 C46 7 52 12 54 20 C48 15 42 16 38 19 C41 24 43 28 44 32 Z" fill="#d8343f" stroke="#7a1b25" stroke-width="1.6" stroke-linejoin="round"/><rect x="3" y="29" width="44" height="9" rx="4.5" fill="#fff" stroke="#c9c2d6" stroke-width="1.2"/><circle cx="55" cy="22" r="5" fill="#fff" stroke="#c9c2d6" stroke-width="1.2"/></svg>';
   const ARVORE = `<svg viewBox="0 0 100 120" aria-hidden="true">
