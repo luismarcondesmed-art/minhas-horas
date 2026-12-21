@@ -12,6 +12,21 @@ service cloud.firestore {
           && request.resource.data.pausaMin is number;
       }
     }
+    // Logs técnicos do site (js/logs.js): qualquer visitante só CRIA, com formato e tamanho limitados.
+    // Ninguém do site lê. Só a conta de leitura do Claude (tools/logs.mjs) lê e apaga.
+    match /logs/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['v', 'sid', 'ts', 'disp', 'ev', 'n'])
+        && request.resource.data.keys().hasAll(['v', 'sid', 'ts', 'disp', 'ev', 'n'])
+        && request.resource.data.v is string && request.resource.data.v.size() <= 40
+        && request.resource.data.sid is string && request.resource.data.sid.size() <= 20
+        && request.resource.data.ts is timestamp
+        && request.resource.data.ts > request.time - duration.value(2, 'd')
+        && request.resource.data.ts < request.time + duration.value(2, 'd')
+        && request.resource.data.disp is string && request.resource.data.disp.size() <= 300
+        && request.resource.data.ev is string && request.resource.data.ev.size() <= 20000
+        && request.resource.data.n is int && request.resource.data.n >= 0 && request.resource.data.n <= 100;
+      allow read, delete: if request.auth != null && request.auth.uid == '14ln7WasEIcQuSgWmd2BHNDCfGf2';
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

@@ -137,6 +137,7 @@ async function boot() {
       catch (e) { console.error(e); store = createLocalStore(); }
     } else store = createLocalStore();
   }
+  window.mhLog?.('modo', { modo: store.mode || '' });
   bindGlobal();
   store.subscribe((d) => { brutos = d.entries || []; data = { ...d, entries: expandirPeriodos(brutos, d.settings) }; renderAll(); });
   setInterval(tick, 1000);
