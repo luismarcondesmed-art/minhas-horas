@@ -267,6 +267,7 @@ export function createNatal({ cfg, salvar, mundos, toast }) {
     function quadro(t) {
       raf = requestAnimationFrame(quadro);
       if (document.hidden) { ult = t; return; }
+      if (t - ult < 30) return; // ~30 quadros por segundo bastam para a neve e poupam bateria
       const dt = Math.min(0.05, (t - (ult || t)) / 1000); ult = t;
       const escuro = document.documentElement.dataset.theme === 'dark';
       c.clearRect(0, 0, W, H);

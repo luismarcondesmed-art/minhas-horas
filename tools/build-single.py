@@ -24,6 +24,7 @@ icon = 'data:image/svg+xml;base64,' + base64.b64encode((root/'icons/icon.svg').r
 html = (root/'index.html').read_text()
 html = re.sub(r'\s*<link rel="manifest"[^>]*>', '', html)
 html = re.sub(r'\s*<link rel="apple-touch-icon"[^>]*>', '', html)
+html = re.sub(r'\s*<link rel="modulepreload"[^>]*>', '', html)
 html = html.replace('href="icons/icon.svg"', f'href="{icon}"')
 html = html.replace('<link rel="stylesheet" href="css/styles.css">', f'<style>\n{css}\n</style>')
 # logs técnicos só no site publicado (o arquivo único e o artifact não enviam nada)

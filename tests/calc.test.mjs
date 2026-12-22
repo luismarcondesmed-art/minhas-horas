@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { entryMinutes, expectedMin, monthSummary, overlaps, nationalHolidays, parseCSV, normDate, normTime, DEFAULT_SETTINGS } from '../js/calc.js';
+import { entryMinutes, expectedMin, monthSummary, overlaps, nationalHolidays, parseCSV, normDate, normTime, DEFAULT_SETTINGS, descricoesRecentes, chaveRegistro } from '../js/calc.js';
 
 const S = { ...DEFAULT_SETTINGS, controleJornada: true };
 test('duração com pausa e virada de meia-noite', () => {
@@ -93,4 +93,14 @@ test('backup CSV guarda o lançamento de período', async () => {
   const { toCSV } = await import('../js/calc.js');
   const csv = toCSV([{ tipo: 'periodo', data: '2026-01-01', ate: '2026-06-30', minutos: 6000, inicio: '—', fim: '—', descricao: 'x' }], DEFAULT_SETTINGS);
   const r = parseCSV(csv); assert.equal(r[0].at(-1), 'periodo_ate'); assert.equal(r[1].at(-1), '30/06/2026'); assert.equal(r[1][6], '100,00');
+});
+test('descrições recentes: mais nova primeiro, sem repetir nem trazer vazias', () => {
+  const l = [{ data: '2026-12-01', inicio: '08:00', descricao: 'Folha', categoriaId: 'a' }, { data: '2026-12-03', inicio: '08:00', descricao: 'folha ', categoriaId: 'b' },
+    { data: '2026-12-02', inicio: '08:00', descricao: 'Silva' }, { data: '2026-12-04', inicio: '08:00', descricao: '' }];
+  assert.deepEqual(descricoesRecentes(l), [{ descricao: 'folha', categoriaId: 'b' }, { descricao: 'Silva', categoriaId: '' }]);
+});
+test('chave do registro: igual para o mesmo conteúdo, diferente se o horário muda', () => {
+  const e = { id: '1', data: '2026-12-01', inicio: '18:00', fim: '19:00', pausaMin: 0, descricao: 'X' };
+  assert.equal(chaveRegistro(e), chaveRegistro({ ...e, id: '2', pausaMin: '0', descricao: ' x' }));
+  assert.notEqual(chaveRegistro(e), chaveRegistro({ ...e, fim: '20:00' }));
 });

@@ -107,7 +107,15 @@ export async function createCloudStore(config, { onAuth }) {
 
   let uid = null, unsubs = [], listener = null;
   let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null;
-  const emit = () => listener?.({ entries, settings, ponto });
+  let temAjustes = false, temRegistros = false; // primeira resposta (nuvem ou cópia do aparelho) já chegou?
+  const emit = () => listener?.({ entries, settings, ponto, loaded: !uid || (temAjustes && temRegistros) });
+  // Sem internet o Firestore grava na hora no aparelho, mas a promessa só termina quando o servidor confirma.
+  // Esperar por ela travava o site offline (o cronômetro não parava, a janela não fechava). Aqui se espera no máximo um instante.
+  const gravar = (p) => {
+    const envio = Promise.resolve(p).catch((e) => { console.error(e); setTimeout(() => store.onError?.(e), 600); }); // depois do aviso de "salvo", para não ser coberto por ele
+    return Promise.race([envio, new Promise((r) => setTimeout(r, navigator.onLine === false ? 120 : 1500))]);
+  };
+  const falhouLer = (e) => { console.error(e); if (uid) store.onError?.(e, true); };
   // Os ajustes só são gravados depois que os da nuvem chegaram. Sem isso, um clique logo ao abrir
   // (ou o bichinho guardando algo) gravava os ajustes padrão por cima dos verdadeiros (atividades, nome…).
   let liberar = null, carregou = new Promise((r) => (liberar = r));
@@ -118,11 +126,11 @@ export async function createCloudStore(config, { onAuth }) {
     if (!uid) return;
     unsubs.push(fs.onSnapshot(fs.doc(db, 'users', uid), (snap) => {
       settings = { ...DEFAULT_SETTINGS, ...(snap.data()?.settings || {}) };
-      ponto = snap.data()?.ponto || null; liberar?.(); emit();
-    }));
+      ponto = snap.data()?.ponto || null; temAjustes = true; liberar?.(); emit();
+    }, falhouLer));
     unsubs.push(fs.onSnapshot(fs.collection(db, 'users', uid, 'registros'), (snap) => {
-      entries = snap.docs.map((d) => ({ id: d.id, ...d.data() })); emit();
-    }));
+      entries = snap.docs.map((d) => ({ id: d.id, ...d.data() })); temRegistros = true; emit();
+    }, falhouLer));
   };
 
   const store = {
@@ -153,10 +161,10 @@ export async function createCloudStore(config, { onAuth }) {
       store.user = { nome: u.displayName, email: u.email || u.providerData[0]?.email, foto: u.photoURL, anonimo: false };
       onAuth?.(store.user);
     },
-    async signOut() { await authMod.signOut(auth); },
+    async signOut() { unsubs.forEach((u) => u()); unsubs = []; await authMod.signOut(auth); },
     async saveEntry(sh) {
       const id = sh.id || newId();
-      await fs.setDoc(fs.doc(db, 'users', uid, 'registros', id), { ...clean(sh), atualizadoEm: fs.serverTimestamp() });
+      await gravar(fs.setDoc(fs.doc(db, 'users', uid, 'registros', id), { ...clean(sh), atualizadoEm: fs.serverTimestamp() }));
       return id;
     },
     async saveMany(list) {
@@ -165,24 +173,24 @@ export async function createCloudStore(config, { onAuth }) {
         for (const sh of list.slice(i, i + 400)) {
           batch.set(fs.doc(db, 'users', uid, 'registros', sh.id || newId()), { ...clean(sh), atualizadoEm: fs.serverTimestamp() });
         }
-        await batch.commit();
+        await gravar(batch.commit());
       }
     },
-    async deleteEntry(id) { await fs.deleteDoc(fs.doc(db, 'users', uid, 'registros', id)); },
+    async deleteEntry(id) { await gravar(fs.deleteDoc(fs.doc(db, 'users', uid, 'registros', id))); },
     pronto: () => aguardarAjustes(),
-    async saveSettings(st) { await fs.setDoc(fs.doc(db, 'users', uid), { settings: st }, { merge: true }); },
+    async saveSettings(st) { await gravar(fs.setDoc(fs.doc(db, 'users', uid), { settings: st }, { merge: true })); },
     // Cronômetro em andamento fica na nuvem: começa no celular, para no PC.
-    async savePonto(p) { await fs.setDoc(fs.doc(db, 'users', uid), { ponto: p }, { merge: true }); },
+    async savePonto(p) { await gravar(fs.setDoc(fs.doc(db, 'users', uid), { ponto: p }, { merge: true })); },
   };
 
   authMod.onAuthStateChanged(auth, (u) => {
     uid = u?.uid || null;
     store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL, anonimo: u.isAnonymous, apelido: u.email?.endsWith('@' + APELIDO_DOM) ? u.email.split('@')[0] : null } : null;
-    entries = []; settings = { ...DEFAULT_SETTINGS }; ponto = null;
+    entries = []; settings = { ...DEFAULT_SETTINGS }; ponto = null; temAjustes = temRegistros = false;
     carregou = new Promise((r) => (liberar = r));
     attach();
+    emit(); // antes do onAuth: a tela já sabe que os dados desta conta ainda estão chegando
     onAuth?.(store.user);
-    emit();
   });
   return store;
 }
