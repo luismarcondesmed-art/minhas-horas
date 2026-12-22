@@ -2193,3 +2193,17 @@ body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); 
   .conta:not(:has(img, .av)) { padding: 3px 9px; height: 34px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .tabs::before, .tabs button .ic { transition: none; } }
+
+/* ---------- v29: facilidades de uso ---------- */
+.comecou { display: flex; justify-content: center; align-items: center; gap: 6px; margin: -14px 0 16px; color: var(--muted); font-size: 15px; }
+.comecou input { border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); background: none; color: var(--ink); font: inherit; font-size: 16px; min-height: 40px; padding: 4px 2px; cursor: pointer; }
+.comecou input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.hbar .voltar { height: 34px; padding: 0 12px; font-size: 14px; margin-left: 6px; }
+.toast[popover] { right: auto; margin: 0; border: 0; }
+@media (min-width: 641px) { .toast[popover] { top: auto; } }
+/* no celular o aviso fica acima da faixa do bichinho; sem "top: auto" ele era esticado do alto até o rodapé */
+.toast { width: max-content; }
+@media (max-width: 640px) {
+  body:has(.pet:not([hidden])) .toast { top: auto; bottom: calc(96px + var(--sa-b)); border-radius: 22px; }
+  body:has(dialog:modal) .toast, body:has(.pet:not([hidden])):has(dialog:modal) .toast { top: calc(14px + var(--sa-t)); bottom: auto; }
+}

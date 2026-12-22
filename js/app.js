@@ -1,7 +1,7 @@
 import {
   DEFAULT_SETTINGS, toISO, parseISO, hm2min, fmtH, fmtBRL, holidayName, entryMinutes, expectedMin, expectedDow,
   turnosDoDia, spanMin, daySummary, overlaps, catById, toCSV, parseCSV, normDate, normTime,
-  periodRange, shiftPeriod, rangeSummary, partesPeriodo, expandirPeriodos, horasParaMin, reivindicado,
+  periodRange, shiftPeriod, rangeSummary, partesPeriodo, expandirPeriodos, horasParaMin, reivindicado, descricoesRecentes, chaveRegistro,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
 import { createNatal, NATAL_PADRAO, natalEpoca } from './natal.js';
@@ -138,18 +138,53 @@ async function boot() {
     } else store = createLocalStore();
   }
   window.mhLog?.('modo', { modo: store.mode || '' });
+  if (store.mode === 'cloud') store.onError = (e, leitura) => toast(leitura ? 'Não foi possível ler seus dados agora. Recarregue a página.' : 'Não foi possível salvar na nuvem. Confira a internet e tente de novo.');
   bindGlobal();
-  store.subscribe((d) => { brutos = d.entries || []; data = { ...d, entries: expandirPeriodos(brutos, d.settings) }; renderAll(); });
+  let vista = null;
+  store.subscribe((d) => {
+    brutos = d.entries || []; data = { ...d, entries: expandirPeriodos(brutos, d.settings) };
+    if (d.loaded === false) { vista = null; esperaDesde ||= Date.now(); setTimeout(renderAll, ESPERA_MAX + 50); } else esperaDesde = 0;
+    // Se só o bichinho mudou (posição, comida, treino) ou só veio a confirmação do servidor, não redesenha a página.
+    const agora = JSON.stringify([d.entries, d.ponto, { ...d.settings, pet: 0 }, d.loaded], (k, v) => (k === 'atualizadoEm' ? undefined : v));
+    if (agora === vista) return renderPet(store.mode === 'cloud' && !conta);
+    vista = agora; renderAll();
+  });
   setInterval(tick, 1000);
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-function busy() { const a = document.activeElement; return a && a.matches('input, select, textarea') && a.closest('.page'); }
+// Com o botão do mouse apertado, a tela espera: redesenhar entre apertar e soltar fazia o clique se perder.
+let apertando = false;
+document.addEventListener('pointerdown', () => { apertando = true; }, true);
+document.addEventListener('click', () => { apertando = false; }, true);
+const soltar = () => setTimeout(() => { apertando = false; if (pending && !busy()) renderAll(); }, 0);
+['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, soltar, true));
+window.addEventListener('blur', soltar);
+const ESPERA_MAX = 8000; let esperaDesde = 0; // enquanto os dados da nuvem não chegam, mostra "Carregando…"
+function busy() { const a = document.activeElement; return apertando || (a && a.matches('input, select, textarea') && a.closest('.page')); }
+// Desenha uma janela sem perder a rolagem nem o foco quando ela só está sendo atualizada.
+function pintar(sel, chave, html) {
+  const d = $(sel), mesma = d.open && d.dataset.vista === chave, topo = mesma ? $('.dlg-b', d)?.scrollTop || 0 : 0;
+  const f = mesma && d.contains(document.activeElement) && document.activeElement.matches('button') ? document.activeElement : null;
+  const at = f && !f.id ? [...f.attributes].find((a) => a.name.startsWith('data-') && a.value) : null;
+  d.innerHTML = html; d.dataset.vista = chave;
+  if (topo) $('.dlg-b', d).scrollTop = topo;
+  if (f?.id) $('#' + CSS.escape(f.id), d)?.focus({ preventScroll: true });
+  else if (at) $(`button[${at.name}="${CSS.escape(at.value)}"]`, d)?.focus({ preventScroll: true });
+}
+// Clique no fundo fecha a janela, mas só se também começou no fundo (selecionar um texto e soltar fora não fecha).
+let apertouEm = null; document.addEventListener('pointerdown', (e) => { apertouEm = e.target; }, true);
+const cliqueFora = (e, d) => e.target === d && apertouEm === d;
 function renderAll() {
   if (!store) return;
   const login = store.mode === 'cloud' && !conta;
   document.querySelector('.tabs').hidden = login;
-  renderConta(); renderPet(login);
+  renderConta(); renderPet(login || !!(esperaDesde && Date.now() - esperaDesde < ESPERA_MAX));
   if (login) { renderLogin(); return; }
+  if (esperaDesde && Date.now() - esperaDesde < ESPERA_MAX) { // os dados ainda estão chegando: não mostrar "nenhum registro"
+    pending = false; entrada = true; $('#vHist').hidden = true; $('#vReg').hidden = false;
+    $('#vReg').innerHTML = '<p class="empty" style="text-align:center">Carregando seus registros…</p>'; return;
+  }
   $('#vReg').hidden = tab !== 'reg'; $('#vHist').hidden = tab !== 'hist';
   if (busy()) { pending = true; return; }
   pending = false;
@@ -282,7 +317,7 @@ function drawCant() {
       sw('cantSom', p.som, 'Sons', 'Barulhinhos de carinho, comida e brincadeiras.') +
       '<button class="btn" id="cantTrocar" style="margin-top:14px">Trocar bicho, cor ou nome</button>';
   }
-  $('#dlgCant').innerHTML = `
+  pintar('#dlgCant', cantTab, `
     <div class="dlg-h"><h2 id="cantTit">Cantinho ${p.nome ? 'de ' + esc(p.nome) : 'do bichinho'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="cstat2">${mundo ? `<span class="hum"><span class="hum-ic">${petEstadoIcone(mundo.humor)}</span><b>${esc(PET_HUMOR_NOME[mundo.humor] || 'Tranquilo')}</b></span>
       <span class="mini" title="Energia: ${Math.round(mundo.energia)}%">Energia<i><b style="width:${Math.round(mundo.energia)}%"></b></i></span>
@@ -290,14 +325,14 @@ function drawCant() {
       <span class="mini${bar < 30 ? ' fome' : ''}" title="Barriguinha: ${bar < 30 ? 'com fome' : bar < 70 ? 'dá para um lanchinho' : 'cheia'}">${bar < 30 ? 'Fome!' : 'Barriga'}<i><b style="width:${bar}%"></b></i></span></div>
     ${(() => { const g = mundo?.gordura() ?? 0; return g > 0.05 ? `<p class="note cant-peso">${g > 0.7 ? 'Bem gordinho! Fica mais lento e volta ao normal aos poucos sem comer.' : g > 0.35 ? 'Ficou fofinho de tanto comer.' : 'Um pouquinho mais redondo depois do lanche.'}</p>` : ''; })()}
     <div class="dlg-tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" data-ct="${k}" aria-selected="${cantTab === k}">${l}</button>`).join('')}</div>
-    <div class="dlg-b">${corpo}</div>`;
+    <div class="dlg-b">${corpo}</div>`);
 }
 function bindCant() {
   const d = $('#dlgCant');
   document.addEventListener('pointerdown', (e) => { if (d.open && !d.contains(e.target) && !e.target.closest('#btnCant, .pet, .pet-piso, .pet-bola, .pet-bolha, .toast, dialog[open]')) d.close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open && !document.querySelector('dialog[open]:modal')) d.close(); });
   d.addEventListener('click', async (e) => {
-    if (e.target === d || e.target.closest('[data-close]')) return d.close();
+    if (cliqueFora(e, d) || e.target.closest('[data-close]')) return d.close();
     const t = e.target.closest('[data-ct]'); if (t) { cantTab = t.dataset.ct; return drawCant(); }
     const c = e.target.closest('[data-comida]'); if (c) { d.close(); mundo.darComida(c.dataset.comida); if (doisAtivo()) { const t2 = petCfg2().tipo, f2 = PET_COMIDAS.find((f) => f.k === c.dataset.comida)?.para.includes(t2) ? c.dataset.comida : (PET_COMIDAS.find((f) => f.para.includes(t2)) || PET_COMIDAS[0]).k; setTimeout(() => mundo2.darComida(f2), 900); } return; }
     const j = e.target.closest('[data-jogo]');
@@ -411,7 +446,8 @@ function renderReg() {
   $('#vReg').innerHTML = `${avisoMigrar()}
     ${data.settings.nome ? `<p class="who">${esc(data.settings.nome)}</p>` : ''}<p class="date">${esc(cap(dataTxt))}${store.mode === 'local' ? ' · salvo só neste aparelho' : ''}</p>
     <div class="clock ${p?.pausadoEm ? 'paused' : ''}" id="clock" aria-live="off">${p ? clock(elapsedMs(p)) : '0:00:00'}</div>
-    <input class="line desc" id="tDesc" placeholder="No que você está trabalhando?" autocomplete="off" aria-label="Descrição" value="${esc(p ? p.descricao || '' : prefs.desc || '')}">
+    ${p ? `<label class="comecou">Começou às <input type="time" id="tIni" value="${nowHM(new Date(p.inicioTs))}"></label>` : ''}
+    <input class="line desc" id="tDesc" list="descs" placeholder="No que você está trabalhando?" autocomplete="off" aria-label="Descrição" value="${esc(p ? p.descricao || '' : prefs.desc || '')}">
     <div class="acts" id="tCats" role="group" aria-label="Atividade">${actChips(cid)}</div>
     <div class="actions">
       ${p ? `<button class="ghost" id="tPause">${p.pausadoEm ? ic('play') + 'Continuar' : ic('pause') + 'Pausar'}</button>` : ''}
@@ -425,9 +461,14 @@ function renderReg() {
       <div class="rows">${doDia.map((e) => rowHTML(e)).join('')}</div>
       ${!doDia.length ? vazio('Nenhum registro hoje ainda.', 'timer', '<small>Use o cronômetro ou um dos botões acima.</small>') : ''}
     </section>`;
+  diaTela = hoje;
+  $('#descs').innerHTML = descricoesRecentes(brutos).map((d) => `<option value="${esc(d.descricao)}"></option>`).join('');
+  if ($('#tIni')) $('#tIni').onchange = (e) => mudarInicio(e.target);
   const desc = $('#tDesc');
-  desc.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!data.ponto) iniciar(); else desc.blur(); } };
-  desc.onchange = async () => { const v = desc.value.trim(); if (data.ponto) await store.savePonto({ ...data.ponto, descricao: v }); else { prefs.desc = v; savePrefs(); } };
+  desc.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); desc.blur(); if (!data.ponto) iniciar(desc.value.trim()); } };
+  desc.onchange = async () => { const v = desc.value.trim(), c = data.ponto ? data.ponto.categoriaId : prefs.catId; // descrição já usada antes: traz a atividade junto
+    const cat = c || catDaDescricao(v);
+    if (data.ponto) await store.savePonto({ ...data.ponto, descricao: v, categoriaId: cat }); else { prefs.desc = v; if (cat !== (c || '')) { prefs.catId = cat; pending = true; } savePrefs(); } };
   $('#tCats').onclick = async (e) => {
     if (e.target.closest('[data-nova]')) return abrirAtv(null, (c) => escolherCat(c.id));
     const b = e.target.closest('[data-cat]'); if (!b) return;
@@ -443,26 +484,39 @@ function renderReg() {
   tick();
 }
 const sorteia = (l) => l[Math.floor(Math.random() * l.length)];
-let pausaAvisada = 0;
+let pausaAvisada = 0, diaTela = hojeISO();
+const catDaDescricao = (v) => { const id = v && descricoesRecentes(brutos, 200).find((d) => d.descricao.toLowerCase() === v.toLowerCase())?.categoriaId; return id && catById(data.settings, id) ? id : ''; };
+// Esqueceu de ligar na hora certa: corrige o começo do cronômetro que está rodando.
+async function mudarInicio(campo) {
+  const p = data.ponto; if (!p || !campo.value) return;
+  const d = new Date(p.inicioTs), [h, m] = campo.value.split(':').map(Number); d.setHours(h, m, 0, 0);
+  if (d.getTime() > Date.now()) { campo.value = nowHM(new Date(p.inicioTs)); return toast('O começo não pode ser depois de agora.'); }
+  if (Date.now() - d.getTime() <= (p.pausaMs || 0) + (p.pausadoEm ? Date.now() - p.pausadoEm : 0)) { campo.value = nowHM(new Date(p.inicioTs)); return toast('Esse começo não combina com a pausa já feita.'); }
+  await store.savePonto({ ...p, inicioTs: d.getTime() });
+  toast(`Começo mudado para ${campo.value}`, 'Desfazer', () => store.savePonto(p));
+}
+// Só mexe na tela quando o conteúdo muda (o relógio bate a cada segundo).
+const por = (el, html) => { if (el && el._html !== html) { el._html = html; el.innerHTML = html; } };
 function tick() {
   const p = data.ponto;
+  if (diaTela !== hojeISO()) { diaTela = hojeISO(); renderAll(); } // virou o dia com a página aberta
   // A cada 2 horas de cronômetro, o bichinho lembra de fazer uma pausa.
   if (p && !p.pausadoEm) { const h = Math.floor(elapsedMs(p) / 7200000) * 2; if (h >= 2 && h > pausaAvisada) { pausaAvisada = h; mundo?.reagir('atento'); mundo?.falar(`Já são ${h}h! Que tal uma pausa e um copo d'água?`, 6000); } }
   else if (!p) pausaAvisada = 0;
-  document.title = p ? `${clock(elapsedMs(p))} · Minhas Horas` : 'Minhas Horas';
+  const titulo = p ? `${clock(elapsedMs(p))} · Minhas Horas` : 'Minhas Horas'; if (document.title !== titulo) document.title = titulo;
   if (tab !== 'reg' || !$('#clock')) return;
-  $('#clock').textContent = p ? clock(elapsedMs(p)) : '0:00:00';
+  por($('#clock'), p ? clock(elapsedMs(p)) : '0:00:00');
   const hoje = hojeISO(), ds = daySummary(data.entries, hoje, data.settings);
   const run = p && toISO(new Date(p.inicioTs)) === hoje ? Math.floor(elapsedMs(p) / 60000) : 0;
   const tot = ds.total + run, esp = ds.esperado, max = Math.max(tot, esp, 1);
   if (!data.settings.controleJornada) {
-    $('#totHoje').textContent = `${fmtH(tot)} de horas extras`; $('#meter').hidden = true;
-    $('#meterL').innerHTML = `<span class="tagd">${ic(ds.folga || holidayName(hoje, data.settings) ? 'umbrella' : 'briefcase')}${esc(holidayName(hoje, data.settings) || (ds.folga ? 'Folga' : 'Dia útil'))}</span><span></span>`; return;
+    por($('#totHoje'), `${fmtH(tot)} de horas extras`); $('#meter').hidden = true;
+    por($('#meterL'), `<span class="tagd">${ic(ds.folga || holidayName(hoje, data.settings) ? 'umbrella' : 'briefcase')}${esc(holidayName(hoje, data.settings) || (ds.folga ? 'Folga' : 'Dia útil'))}</span><span></span>`); return;
   }
   $('#meter').hidden = false;
-  $('#totHoje').textContent = `${fmtH(tot)}${esp ? ` de ${fmtH(esp)}` : ''}`;
-  $('#meter').innerHTML = `<i style="width:${(Math.min(tot, esp) / max) * 100}%"></i><i class="x" style="width:${(Math.max(0, tot - esp) / max) * 100}%"></i>`;
-  $('#meterL').innerHTML = `<span class="tagd">${ic('briefcase')}Jornada: ${esc(jornadaTxt(hoje))}</span><span>${tot > esp ? `<span class="xt">+${fmtH(tot - esp)} extra</span>` : esp ? `faltam ${fmtH(esp - tot)}` : ''}</span>`;
+  por($('#totHoje'), `${fmtH(tot)}${esp ? ` de ${fmtH(esp)}` : ''}`);
+  por($('#meter'), `<i style="width:${(Math.min(tot, esp) / max) * 100}%"></i><i class="x" style="width:${(Math.max(0, tot - esp) / max) * 100}%"></i>`);
+  por($('#meterL'), `<span class="tagd">${ic('briefcase')}Jornada: ${esc(jornadaTxt(hoje))}</span><span>${tot > esp ? `<span class="xt">+${fmtH(tot - esp)} extra</span>` : esp ? `faltam ${fmtH(esp - tot)}` : ''}</span>`);
 }
 function actChips(sel) {
   return (data.settings.categorias || []).map((c) => `<button class="act" data-cat="${esc(c.id)}" aria-pressed="${c.id === sel}"><i style="background:${esc(c.cor)}"></i>${esc(c.nome)}</button>`).join('')
@@ -478,8 +532,20 @@ async function iniciar(desc = $('#tDesc')?.value.trim() || '', catId = prefs.cat
   navigator.vibrate?.(15);
   mundo?.reagir('atento'); mundo?.falar(sorteia(['Começou! Vou ficar aqui torcendo.', 'Bora! Tô de olho no relógio.', 'Bom trabalho! Qualquer coisa, me chama.']));
 }
+let parando = false; // dois cliques seguidos não salvam duas vezes
 async function parar() {
+  if (parando) return; parando = true;
+  try { await pararAgora(); } finally { parando = false; }
+}
+async function pararAgora() {
   const p = data.ponto; if (!p) return;
+  // Ligado há mais de 24h = esquecido. Início e fim não guardam isso (viraria um registro curto e errado): pergunta quando terminou.
+  if (Date.now() - p.inicioTs >= 864e5) {
+    const ini = new Date(p.inicioTs); abrirNovo(toISO(ini));
+    const m = Math.min(hm2min(nowHM(ini)) + 60, 23 * 60 + 59);
+    Object.assign(nv, { inicio: nowHM(ini), fim: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, categoriaId: p.categoriaId || '', descricao: p.descricao || '', doCronometro: true });
+    return drawNovo();
+  }
   if (elapsedMs(p) < 60000) { await store.savePonto(null); toast('Menos de 1 minuto: nada foi salvo.', 'Desfazer', () => store.savePonto(p)); return; }
   const ini = new Date(p.inicioTs), pausaMs = (p.pausaMs || 0) + (p.pausadoEm ? Date.now() - p.pausadoEm : 0);
   const e = { id: newId(), data: toISO(ini), inicio: nowHM(ini), fim: nowHM(), pausaMin: Math.round(pausaMs / 60000), categoriaId: p.categoriaId, descricao: p.descricao };
@@ -512,12 +578,12 @@ function editHTML(d, isNew) {
   const cats = data.settings.categorias || [];
   const min = entryMinutes(d), conf = data.entries.filter((x) => x.id !== d.id && d.data && d.inicio && d.fim && overlaps(x, d));
   return `<div class="edit" data-edit="${isNew ? 'new' : esc(d.id)}">
-    <div class="f w2"><label>Descrição</label><input class="line" data-k="descricao" value="${esc(d.descricao || '')}" placeholder="Ex.: fechamento cliente X"></div>
-    <div class="f w2"><label>Atividade</label><select class="line" data-k="categoriaId"><option value="">Sem atividade</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === d.categoriaId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
-    <div class="f"><label>Data</label><input class="line" type="date" data-k="data" value="${esc(d.data)}"></div>
-    <div class="f"><label>Início</label><input class="line" type="time" data-k="inicio" value="${esc(d.inicio)}"></div>
-    <div class="f"><label>Fim</label><input class="line" type="time" data-k="fim" value="${esc(d.fim)}"></div>
-    <div class="f"><label>Pausa (min)</label><input class="line" type="number" min="0" step="5" inputmode="numeric" data-k="pausaMin" value="${esc(d.pausaMin || 0)}"></div>
+    <div class="f w2"><label>Descrição</label><input class="line" aria-label="Descrição" data-k="descricao" value="${esc(d.descricao || '')}" list="descs" autocomplete="off" placeholder="Ex.: fechamento cliente X"></div>
+    <div class="f w2"><label>Atividade</label><select class="line" aria-label="Atividade" data-k="categoriaId"><option value="">Sem atividade</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === d.categoriaId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
+    <div class="f"><label>Data</label><input class="line" aria-label="Data" type="date" data-k="data" value="${esc(d.data)}"></div>
+    <div class="f"><label>Início</label><input class="line" aria-label="Início" type="time" data-k="inicio" value="${esc(d.inicio)}"></div>
+    <div class="f"><label>Fim</label><input class="line" aria-label="Fim" type="time" data-k="fim" value="${esc(d.fim)}"></div>
+    <div class="f"><label>Pausa (min)</label><input class="line" aria-label="Pausa (min)" type="number" min="0" step="5" inputmode="numeric" data-k="pausaMin" value="${esc(d.pausaMin || 0)}"></div>
     <div class="ft">
       <span class="info"><b>${fmtH(min)}</b>${conf.length ? ` · <span class="warn">sobrepõe ${conf.map((c) => `${esc(c.inicio)}–${esc(c.fim)}`).join(', ')}</span>` : ''}${isNew ? '' : ' · salvo automaticamente'}</span>
       ${isNew ? `<button class="btn" data-x="cancel">${ic('x')}Cancelar</button><button class="btn pri" data-x="save">${ic('plus')}Adicionar</button>`
@@ -527,17 +593,17 @@ function editHTML(d, isNew) {
 function editPeriodoHTML(d) {
   const cats = data.settings.categorias || [], ps = partesPeriodo(d, data.settings);
   return `<div class="edit" data-edit="${esc(d.id)}">
-    <div class="f w2"><label>Descrição</label><input class="line" data-k="descricao" value="${esc(d.descricao || '')}" placeholder="Ex.: horas extras do 1º semestre"></div>
-    <div class="f w2"><label>Atividade</label><select class="line" data-k="categoriaId"><option value="">Sem atividade</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === d.categoriaId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
-    <div class="f"><label>De</label><input class="line" type="date" data-k="data" value="${esc(d.data)}"></div>
-    <div class="f"><label>Até</label><input class="line" type="date" data-k="ate" value="${esc(d.ate)}"></div>
-    <div class="f"><label>Total de horas</label><input class="line" data-k="horas" inputmode="decimal" value="${esc(minParaTxt(d.minutos || 0))}" placeholder="Ex.: 100 ou 12:30"></div>
+    <div class="f w2"><label>Descrição</label><input class="line" aria-label="Descrição" data-k="descricao" value="${esc(d.descricao || '')}" placeholder="Ex.: horas extras do 1º semestre"></div>
+    <div class="f w2"><label>Atividade</label><select class="line" aria-label="Atividade" data-k="categoriaId"><option value="">Sem atividade</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === d.categoriaId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
+    <div class="f"><label>De</label><input class="line" aria-label="De" type="date" data-k="data" value="${esc(d.data)}"></div>
+    <div class="f"><label>Até</label><input class="line" aria-label="Até" type="date" data-k="ate" value="${esc(d.ate)}"></div>
+    <div class="f"><label>Total de horas</label><input class="line" aria-label="Total de horas" data-k="horas" inputmode="decimal" value="${esc(minParaTxt(d.minutos || 0))}" placeholder="Ex.: 100 ou 12:30"></div>
     <div class="ft">
       <span class="info"><b>${fmtH(d.minutos || 0)}</b> divididas em ${ps.length} ${ps.length === 1 ? 'mês' : 'meses'} · salvo automaticamente</span>
       <button class="btn dan" data-x="del">${ic('trash')}Excluir o lançamento</button><button class="btn pri" data-x="close">${ic('check')}Pronto</button>
     </div></div>`;
 }
-const fechar = () => { openId = null; draft = null; renderAll(); };
+const fechar = () => { const a = document.activeElement; if (a?.closest?.('.edit')) a.blur(); openId = null; draft = null; renderAll(); };
 // Marca/desmarca um registro (ou o lançamento de período inteiro) como reivindicado.
 async function alternarReiv(id) {
   const c = brutos.find((y) => y.id === id); if (!c) return;
@@ -562,7 +628,7 @@ async function onListClick(e) {
     if (act === 'cancel' || act === 'close') return fechar();
     if (act === 'del') { const c = brutos.find((y) => y.id === draft.id); openId = null; draft = null; if (!c) return renderAll();
       await store.deleteEntry(c.id); toast('Registro excluído', 'Desfazer', () => store.saveEntry(c)); return; }
-    if (act === 'again') { const d = draft; openId = null; draft = null; if (data.ponto) await parar(); await iniciar(d.descricao, d.categoriaId); setTab('reg'); return; }
+    if (act === 'again') { if (parando) return; const d = draft; openId = null; draft = null; if (data.ponto) await parar(); await iniciar(d.descricao, d.categoriaId); setTab('reg'); return; }
   }
   const nd = e.target.closest('[data-novo]'); if (nd) return abrirNovo(nd.dataset.novo);
   const row = e.target.closest('.row[data-id]');
@@ -575,7 +641,7 @@ async function onListClick(e) {
 }
 function bindList(el) {
   el.addEventListener('click', onListClick);
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.row[data-id]')) e.target.click();
+  el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.row[data-id], tr[data-m]')) { e.preventDefault(); e.target.click(); }
     if (e.key === 'Escape' && openId) fechar(); });
   el.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k || !draft || !e.target.closest('.edit')) return;
     if (k === 'horas') draft.minutos = horasParaMin(e.target.value); else draft[k] = k === 'pausaMin' ? Number(e.target.value) || 0 : e.target.value;
@@ -585,7 +651,7 @@ function bindList(el) {
     if (draft.tipo === 'periodo') {
       if (!draft.data || !draft.ate || draft.ate < draft.data) return toast('A data final precisa ser depois da inicial.');
       if (!draft.minutos) return toast('Informe o total de horas, ex.: 100 ou 12:30.');
-      await store.saveEntry(draft); openId = `${draft.id}~${partesPeriodo(draft, data.settings)[0]?.k}`; return;
+      openId = `${draft.id}~${partesPeriodo(draft, data.settings)[0]?.k}`; await store.saveEntry(draft); renderAll(); return;
     }
     if (!draft.data || !draft.inicio || !draft.fim || !entryMinutes(draft)) return toast('O fim precisa ser depois do início.');
     await store.saveEntry(draft);
@@ -604,7 +670,7 @@ function perCurto() {
   const a = parseISO(periodRange(per.mode, per.ref)[0]);
   return per.mode === 'ano' ? `em ${a.getFullYear()}` : per.mode === 'mes' ? `em ${MESES[a.getMonth()]}` : 'na semana';
 }
-function renderHist() {
+function renderHist(soLista) {
   const s = data.settings, [ini, fim] = periodRange(per.mode, per.ref), r = rangeSummary(data.entries, ini, fim, s);
   const ql = q.toLowerCase();
   const nReg = r.list.length, tile = (n, v, l, cls = '', t = '') => `<div class="kp ${cls}"${t ? ` title="${esc(t)}"` : ''}>${bolha(n)}<span><b>${v}</b><small>${l}</small></span></div>`;
@@ -625,12 +691,12 @@ function renderHist() {
     corpo = `<table class="months"><thead><tr><th>Mês</th><th>Dias</th><th class="hide-m">Dias úteis</th><th class="hide-m">Folgas</th><th>Horas extras</th><th>Pendentes</th></tr></thead><tbody>
       ${Object.entries(r.meses).map(([mk, m]) => { const mm = Number(mk.slice(5)) - 1, ds = Object.entries(r.dias).filter(([k]) => k.startsWith(mk));
         const ut = ds.filter(([, d]) => !d.folga).reduce((a, [, d]) => a + d.total, 0);
-        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td>${m.dias}</td><td class="hide-m">${fmtH(ut)}</td><td class="hide-m">${fmtH(m.totalMin - ut)}</td><td class="${m.totalMin ? 'x' : ''}">${m.totalMin ? fmtH(m.totalMin) : '—'}</td>${tdPend(m)}</tr>`; }).join('')}
+        return `<tr data-m="${mk}" tabindex="0" title="Abrir este mês" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td>${m.dias}</td><td class="hide-m">${fmtH(ut)}</td><td class="hide-m">${fmtH(m.totalMin - ut)}</td><td class="${m.totalMin ? 'x' : ''}">${m.totalMin ? fmtH(m.totalMin) : '—'}</td>${tdPend(m)}</tr>`; }).join('')}
       </tbody></table>`;
   } else if (per.mode === 'ano') {
     corpo = `<table class="months"><thead><tr><th>Mês</th><th class="hide-m">Dias</th><th>Horas</th><th class="hide-m">Previsto</th><th>Extra</th><th>Pendentes</th></tr></thead><tbody>
       ${Object.entries(r.meses).map(([mk, m]) => { const mm = Number(mk.slice(5)) - 1;
-        return `<tr data-m="${mk}" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td class="hide-m">${m.dias}</td><td>${fmtH(m.totalMin)}</td><td class="hide-m">${fmtH(m.esperadoMin)}</td><td class="${m.extraMin ? 'x' : ''}">${m.extraMin ? '+' + fmtH(m.extraMin) : '—'}</td>${tdPend(m)}</tr>`; }).join('')}
+        return `<tr data-m="${mk}" tabindex="0" title="Abrir este mês" class="${m.totalMin ? '' : 'zero'}"><td>${cap(MESES[mm])}</td><td class="hide-m">${m.dias}</td><td>${fmtH(m.totalMin)}</td><td class="hide-m">${fmtH(m.esperadoMin)}</td><td class="${m.extraMin ? 'x' : ''}">${m.extraMin ? '+' + fmtH(m.extraMin) : '—'}</td>${tdPend(m)}</tr>`; }).join('')}
       </tbody></table>`;
   } else {
     let list = r.list;
@@ -639,18 +705,20 @@ function renderHist() {
     const byDay = {}; list.forEach((e) => (byDay[e.data] ||= []).push(e));
     const dias = Object.keys(byDay).sort().reverse();
     corpo = `<div class="lbar"><label class="busca">${ic('search')}<input class="line search" id="q" type="search" placeholder="Buscar descrição ou atividade" value="${esc(q)}"></label>
-      <div class="seg fr" role="group" aria-label="Mostrar">${[['todos', 'Todos', 'list'], ['pend', 'Pendentes', 'hourglass'], ['reiv', 'Reivindicados', 'flagCheck']].map(([k, l, n]) => `<button data-fr="${k}" aria-pressed="${filtroReiv === k}">${ic(n)}${l}</button>`).join('')}</div></div>` +
-      (dias.length ? dias.map((iso) => { const d = r.dias[iso] || { total: 0, esperado: expectedMin(iso, s), extra: 0 };
+      <div class="seg fr" role="group" aria-label="Mostrar">${[['todos', 'Todos', 'list'], ['pend', 'Pendentes', 'hourglass'], ['reiv', 'Reivindicados', 'flagCheck']].map(([k, l, n]) => `<button data-fr="${k}" aria-pressed="${filtroReiv === k}">${ic(n)}${l}</button>`).join('')}</div></div>`;
+    const lista = (dias.length ? dias.map((iso) => { const d = r.dias[iso] || { total: 0, esperado: expectedMin(iso, s), extra: 0 };
         const falta = cj && iso < hojeISO() && d.total < d.esperado ? d.esperado - d.total : 0;
         return `<section class="day"><div class="dh"><span class="n">${esc(dayLabel(iso))}</span><span class="j">${esc(cj ? jornadaTxt(iso) : holidayName(iso, s) || '')}</span>
           ${cj && d.extra ? `<span class="x">+${fmtH(d.extra)} extra</span>` : ''}${falta ? `<span class="mi">−${fmtH(falta)}</span>` : ''}<span class="tt pill">${fmtH(d.total)}</span><button class="dadd" data-novo="${iso}" title="Adicionar horário neste dia" aria-label="Adicionar horário neste dia">${ic('plus')}</button></div>
           <div class="rows">${byDay[iso].map((e) => rowHTML(e, true)).join('')}</div></section>`; }).join('')
       : vazio(ql ? 'Nada encontrado nesta busca.' : filtroReiv === 'pend' && r.list.length ? 'Nada pendente neste período.' : filtroReiv === 'reiv' && r.list.length ? 'Nada reivindicado ainda neste período.' : 'Nenhum registro neste período.', ql ? 'search' : filtroReiv === 'todos' ? 'cal' : 'flag'));
+    if (soLista) { $('#lista').innerHTML = lista; return; } // buscando: o campo não é refeito a cada letra
+    corpo += `<div id="lista">${lista}</div>`;
   }
   $('#vHist').innerHTML = `
     <div class="hbar">
       <div class="seg" role="group" aria-label="Período">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, l]) => `<button data-mode="${k}" aria-pressed="${per.mode === k}">${l}</button>`).join('')}</div>
-      <div class="nav"><button class="icon" id="prev" aria-label="Anterior">${I.left}</button><span class="lbl">${perLabel()}</span><button class="icon" id="next" aria-label="Próximo">${I.right}</button></div>
+      <div class="nav"><button class="icon" id="prev" aria-label="Anterior">${I.left}</button><span class="lbl">${perLabel()}</span><button class="icon" id="next" aria-label="Próximo">${I.right}</button>${hojeISO() < ini || hojeISO() > fim ? `<button class="btn voltar" id="voltarHoje" title="Voltar para o período atual">${ic('undo')}Hoje</button>` : ''}</div>
       <div class="hact"><button class="btn pri" id="addH">${ic('plus')}Adicionar</button><button class="btn" id="exp">${ic('file')}Exportar PDF</button></div>
     </div>
     <div class="resumo">${cj ? `
@@ -665,13 +733,14 @@ function renderHist() {
   $('#vHist').querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { entrada = true; per.mode = b.dataset.mode; prefs.per = per.mode; savePrefs(); fechar(); });
   $('#prev').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, -1); fechar(); };
   $('#next').onclick = () => { entrada = true; per.ref = shiftPeriod(per.mode, per.ref, 1); fechar(); };
+  if ($('#voltarHoje')) $('#voltarHoje').onclick = () => { entrada = true; per.ref = hojeISO(); fechar(); };
   $('#exp').onclick = exportar;
   const rt = $('#reivTudo'); if (rt) rt.onclick = reivindicarPeriodo;
   $('#vHist').querySelectorAll('[data-fr]').forEach((b) => b.onclick = () => { filtroReiv = b.dataset.fr; prefs.filtroReiv = filtroReiv; savePrefs(); renderHist(); });
   const pd = $('#pa'); if (pd) pd.ontoggle = () => { prefs.paAberto = pd.open; savePrefs(); };
   $('#addH').onclick = () => { const [a, b] = periodRange(per.mode, per.ref), h = hojeISO(); abrirNovo(h >= a && h <= b ? h : a); };
   $('#vHist').querySelectorAll('tr[data-m]').forEach((tr) => tr.onclick = () => { per = { mode: 'mes', ref: tr.dataset.m + '-01' }; prefs.per = 'mes'; savePrefs(); renderHist(); });
-  const qi = $('#q'); if (qi) qi.oninput = () => { q = qi.value; const pos = qi.selectionStart; renderHist(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+  const qi = $('#q'); if (qi) qi.oninput = () => { q = qi.value; renderHist(true); };
 }
 function porAtividade(r) {
   if (!r.list.length) return '';
@@ -723,7 +792,7 @@ function drawNovo() {
   const h = hojeISO(), ontem = toISO(new Date(Date.now() - 864e5)), per = nv.modo === 'periodo';
   const modos = `<div class="seg nvmodo" role="tablist"><button data-modo="horario" aria-pressed="${!per}">${ic('clock')}Um horário</button><button data-modo="periodo" aria-pressed="${per}">${ic('calRange')}Total de um período</button></div>`;
   if (per) {
-    $('#dlgNovo').innerHTML = `
+    pintar('#dlgNovo', nv.modo, `
     <div class="dlg-h"><h2 id="nvTit">Lançar horas de um período</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="dlg-b nv">${modos}
       <div class="step"><span>1</span>Qual período?</div>
@@ -737,10 +806,10 @@ function drawNovo() {
       <div class="acts" id="nvCats">${actChips(nv.categoriaId)}</div>
       <input class="line" data-n="descricao" value="${esc(nv.descricao)}" placeholder="Descrição (opcional), ex.: horas extras do 1º semestre" style="margin-top:10px">
     </div>
-    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">${ic('check')}Lançar horas</button></div>`;
+    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">${ic('check')}Lançar horas</button></div>`);
     return;
   }
-  $('#dlgNovo').innerHTML = `
+  pintar('#dlgNovo', nv.modo, `
     <div class="dlg-h"><h2 id="nvTit">Adicionar horário</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="dlg-b nv">${modos}
       <div class="step"><span>1</span>Qual dia?</div>
@@ -755,14 +824,14 @@ function drawNovo() {
       <p class="nvinfo" id="nvInfo">${nvInfo()}</p>
       <div class="step"><span>3</span>O que foi feito?</div>
       <div class="acts" id="nvCats">${actChips(nv.categoriaId)}</div>
-      <input class="line" data-n="descricao" value="${esc(nv.descricao)}" placeholder="Descrição (opcional), ex.: fechamento cliente X" style="margin-top:10px">
+      <input class="line" data-n="descricao" value="${esc(nv.descricao)}" list="descs" autocomplete="off" aria-label="Descrição" placeholder="Descrição (opcional), ex.: fechamento cliente X" style="margin-top:10px">
     </div>
-    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">${ic('plus')}Adicionar horário</button></div>`;
+    <div class="dlg-f"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nvSalvar">${ic('plus')}Adicionar horário</button></div>`);
 }
 function bindNovo() {
   const d = $('#dlgNovo');
   d.addEventListener('click', async (e) => {
-    if (e.target === d || e.target.closest('[data-close]')) return d.close();
+    if (cliqueFora(e, d) || e.target.closest('[data-close]')) return d.close();
     const dia = e.target.closest('[data-dia]'); if (dia) { nv.data = dia.dataset.dia; return drawNovo(); }
     const md = e.target.closest('[data-modo]'); if (md) { nv.modo = md.dataset.modo; return drawNovo(); }
     const pp = e.target.closest('[data-pp]'); if (pp) { [nv.pde, nv.pate] = pp.dataset.pp.split('|'); return drawNovo(); }
@@ -778,7 +847,7 @@ function bindNovo() {
     }
     if (e.target.closest('#nvSalvar')) {
       if (!nv.data || !nv.inicio || !nv.fim || !entryMinutes(nv)) return toast('Informe quando começou e quando terminou.');
-      const s = nv; novoId = s.id; await store.saveEntry(s); d.close();
+      const s = nv; novoId = s.id; await store.saveEntry(s); if (s.doCronometro) await store.savePonto(null); d.close();
       mundo?.reagir('comemora'); mundo?.falar('Anotado!');
       toast(`Adicionado: ${fmtH(entryMinutes(s))}${s.data !== hojeISO() ? ` em ${br(s.data)}` : ''}`, 'Desfazer', () => store.deleteEntry(s.id));
     }
@@ -788,6 +857,8 @@ function bindNovo() {
     if (k === 'data') d.querySelectorAll('[data-dia]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.dia === nv.data));
     if (k === 'pde' || k === 'pate') d.querySelectorAll('[data-pp]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pp === `${nv.pde}|${nv.pate}`));
     $('#nvInfo').innerHTML = nv.modo === 'periodo' ? nvPeriodoInfo() : nvInfo(); });
+  d.addEventListener('change', (e) => { if (e.target.dataset.n !== 'descricao' || nv.categoriaId) return;
+    const c = catDaDescricao(nv.descricao.trim()); if (c) { nv.categoriaId = c; $('#nvCats').innerHTML = actChips(c); } });
   d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('#nvSalvar').click(); } });
 }
 
@@ -800,7 +871,7 @@ function abrirAtv(id, cb) {
 }
 function drawAtv() {
   const uso = atv.id ? data.entries.filter((e) => e.categoriaId === atv.id) : [];
-  $('#dlgAtv').innerHTML = `
+  pintar('#dlgAtv', 'atv', `
     <div class="dlg-h"><h2 id="atTit">${atv.id ? 'Editar atividade' : 'Nova atividade'}</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="dlg-b">
       <div class="f"><label for="atNome">Nome da atividade ou cliente</label><input class="line big" id="atNome" value="${esc(atv.nome)}" placeholder="Ex.: Folha de pagamento, Cliente Silva"></div>
@@ -808,12 +879,12 @@ function drawAtv() {
       <div class="pal">${CORES.map((c) => `<button class="sw" data-cor="${c}" style="background:${c}" aria-label="Cor ${c}" aria-pressed="${c === atv.cor}"></button>`).join('')}</div>
       <p class="note">Prévia: <span class="act" style="pointer-events:none"><i style="background:${esc(atv.cor)}"></i><span id="atPrev">${esc(atv.nome || 'Nova atividade')}</span></span>${atv.id ? ` · usada em ${uso.length} registro${uso.length === 1 ? '' : 's'}` : ''}</p>
     </div>
-    <div class="dlg-f">${atv.id ? `<button class="btn dan" id="atDel" style="margin-right:auto">${ic('trash')}Excluir</button>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn pri" id="atSalvar">${ic(atv.id ? 'check' : 'plus')}${atv.id ? 'Salvar' : 'Criar atividade'}</button></div>`;
+    <div class="dlg-f">${atv.id ? `<button class="btn dan" id="atDel" style="margin-right:auto">${ic('trash')}Excluir</button>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn pri" id="atSalvar">${ic(atv.id ? 'check' : 'plus')}${atv.id ? 'Salvar' : 'Criar atividade'}</button></div>`);
 }
 function bindAtv() {
   const d = $('#dlgAtv');
   d.addEventListener('click', async (e) => {
-    if (e.target === d || e.target.closest('[data-close]')) return d.close();
+    if (cliqueFora(e, d) || e.target.closest('[data-close]')) return d.close();
     const sw = e.target.closest('[data-cor]'); if (sw) { atv.nome = $('#atNome').value; atv.cor = sw.dataset.cor; drawAtv(); return; }
     if (e.target.closest('#atDel')) {
       const antes = data.settings; await store.saveSettings({ ...antes, categorias: antes.categorias.filter((c) => c.id !== atv.id) }); d.close();
@@ -920,16 +991,16 @@ function drawAjustes() {
       <p class="note">O relatório em PDF (por semana, mês ou ano) fica no botão <b>Exportar PDF</b> da aba Histórico.</p>`;
   }
   const temRascunho = ajTab === 'perfil' || ajTab === 'horario' || ajTab === 'extra';
-  $('#dlgAjustes').innerHTML = `
+  pintar('#dlgAjustes', ajTab, `
     <div class="dlg-h"><h2 id="ajTit">Ajustes</h2><button class="icon" data-close aria-label="Fechar">${I.x}</button></div>
     <div class="dlg-tabs" role="tablist">${T.map(([k, l, n]) => `<button role="tab" data-t="${k}" aria-selected="${ajTab === k}" aria-label="${l}" title="${l}">${ic(n)}<span>${l}</span></button>`).join('')}</div>
     <div class="dlg-b">${corpo}</div>
-    <div class="dlg-f">${temRascunho ? `<button class="btn" data-close>Cancelar</button><button class="btn pri" id="ajSalvar">${ic('check')}Salvar</button>` : `<button class="btn pri" data-close>${ic('check')}Concluir</button>`}</div>`;
+    <div class="dlg-f">${temRascunho ? `<button class="btn" data-close>Cancelar</button><button class="btn pri" id="ajSalvar">${ic('check')}Salvar</button>` : `<button class="btn pri" data-close>${ic('check')}Concluir</button>`}</div>`);
 }
 function bindAjustes() {
   const d = $('#dlgAjustes');
   d.addEventListener('click', async (e) => {
-    if (e.target === d) return d.close();
+    if (cliqueFora(e, d)) return d.close();
     if (e.target.closest('[data-close]')) return d.close();
     const t = e.target.closest('[data-t]'); if (t) { ajTab = t.dataset.t; return drawAjustes(); }
     if (e.target.closest('#swNatal')) { const on = !natal.ligado(); await natal.definir({ ligado: on }); if (on) { natal.efeito('guizos'); setTimeout(() => natal.efeito('plim'), 300); } return drawAjustes(); }
@@ -992,7 +1063,7 @@ function bindAjustes() {
     if (e.target.id === 'petNome') { await saveEd({ nome: e.target.value.trim() }); return; }
     const pr = e.target.closest('[data-i]');
     if (pr && e.target.dataset.k) { aj.turnos[+pr.dataset.i][e.target.dataset.k] = e.target.value; return drawAjustes(); }
-    if (e.target.id === 'imp') importCSV(e.target.files[0]);
+    if (e.target.id === 'imp') { const arq = e.target.files[0]; e.target.value = ''; importCSV(arq); }
   });
   d.addEventListener('close', () => renderAll());
 }
@@ -1019,9 +1090,12 @@ async function importCSV(file) {
     list.push({ ...comum, data: d, inicio: i, fim: f, pausaMin: ix.pausa >= 0 ? Number(r[ix.pausa]) || 0 : 0 });
   }
   if (!list.length) return toast('Nenhuma linha válida encontrada');
+  // Importar o mesmo backup de novo não duplica: pula o que já existe igual.
+  const tenho = new Set(brutos.map(chaveRegistro)), novos = list.filter((e) => !tenho.has(chaveRegistro(e))), iguais = list.length - novos.length;
+  if (!novos.length) return toast('Todos os registros da planilha já estavam aqui.');
   if (cats.length !== (antes.categorias || []).length) await store.saveSettings({ ...antes, categorias: cats });
-  await store.saveMany(list);
-  toast(`${list.length} ${list.length === 1 ? 'registro importado' : 'registros importados'}${ruins ? ` (${ruins} ${ruins === 1 ? 'linha ignorada' : 'linhas ignoradas'})` : ''}`, 'Desfazer', async () => { for (const e of list) await store.deleteEntry(e.id); });
+  await store.saveMany(novos);
+  toast(`${novos.length} ${novos.length === 1 ? 'registro importado' : 'registros importados'}${iguais ? `, ${iguais} já ${iguais === 1 ? 'existia' : 'existiam'}` : ''}${ruins ? ` (${ruins} ${ruins === 1 ? 'linha ignorada' : 'linhas ignoradas'})` : ''}`, 'Desfazer', async () => { await Promise.all(novos.map((e) => store.deleteEntry(e.id))); });
 }
 
 /* ---------- Ligações gerais ---------- */
@@ -1047,6 +1121,11 @@ function toastOk(msg) {
 function toast(msg, label, action) {
   const t = $('#toast'); t.classList.remove('ok'); t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
   if (label) t.querySelector('button').onclick = () => { t.classList.remove('show'); action(); };
+  // Com uma janela aberta, o aviso ficava escondido atrás do fundo escuro: sobe para a camada de cima.
+  if (t.showPopover) {
+    if (t.popover) { try { t.hidePopover(); } catch { /* já fechado */ } t.popover = null; }
+    if (document.querySelector('dialog:modal')) { t.popover = 'manual'; t.showPopover(); }
+  }
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), label ? 7000 : 2600);
 }
 async function download(name, content, type = 'text/csv;charset=utf-8') {

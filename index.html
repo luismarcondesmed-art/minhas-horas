@@ -9,8 +9,17 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link crossorigin href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/calc.js">
+  <link rel="modulepreload" href="js/pdf.js">
+  <link rel="modulepreload" href="js/natal.js">
+  <link rel="modulepreload" href="js/pet.js">
+  <link rel="modulepreload" href="js/store.js">
+  <link rel="modulepreload" href="js/firebase-config.js">
 </head>
 <body>
   <header class="top">
@@ -46,6 +55,7 @@
   <button class="pet" id="pet" hidden></button>
   <button class="pet pet-2" id="pet2" hidden></button>
   <div class="pet-edit" id="petEdit" hidden><span>Arraste para os lados para arrumar. Toque no × para tirar.</span><button class="btn pri" id="petEditOk">Pronto</button></div>
+  <datalist id="descs"></datalist>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/logs.js"></script>
