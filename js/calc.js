@@ -173,6 +173,18 @@ export function horasParaMin(txt) {
   return 0;
 }
 
+// Descrições já usadas, da mais recente para a mais antiga, sem repetir (sugestões ao digitar).
+export function descricoesRecentes(entries, max = 30) {
+  const vistas = new Map();
+  for (const e of [...entries].sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio))) {
+    const d = (e.descricao || '').trim(), k = d.toLowerCase();
+    if (d && !vistas.has(k)) { vistas.set(k, { descricao: d, categoriaId: e.categoriaId || '' }); if (vistas.size >= max) break; }
+  }
+  return [...vistas.values()];
+}
+// Identifica um registro pelo conteúdo, para não importar duas vezes a mesma linha.
+export const chaveRegistro = (e) => [e.data, e.tipo === 'periodo' ? `${e.ate}|${e.minutos}` : `${e.inicio}|${e.fim}|${Number(e.pausaMin) || 0}`, (e.descricao || '').trim().toLowerCase(), e.categoriaId || ''].join('|');
+
 export function overlaps(a, b) {
   if (a.minutos != null || b.minutos != null) return false;
   const abs = (e) => { const d0 = parseISO(e.data).getTime() / 60000; const i = d0 + hm2min(e.inicio);
