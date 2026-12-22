@@ -4,6 +4,7 @@ Site simples para registrar **horas extras** (e, se quiser, a jornada regular) d
 
 - **Registrar**: cronômetro com pausa, atividades em etiquetas e botão para adicionar horário manualmente.
 - **Histórico**: semana, mês ou ano, com horas por dia e por atividade. **Exportar PDF** gera o relatório do período.
+- **Anotações**: lembretes de horas extras a fazer e já feitas, com dia, horas e atividade opcionais. Não entram nos totais; **Lançar horas** cria o registro e marca a anotação como feita.
 - **Ajustes** (pop-up): nome de quem faz as horas, switch "Registrar também a jornada regular", valor da hora extra (%), feriados locais, atividades e backup em CSV.
 - Modo claro (branco) e escuro (marrom). Funciona no computador e no celular.
 

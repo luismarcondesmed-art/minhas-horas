@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { separarNotas } from '../js/notas.js';
 import { entryMinutes, expectedMin, monthSummary, overlaps, nationalHolidays, parseCSV, normDate, normTime, DEFAULT_SETTINGS } from '../js/calc.js';
 
 const S = { ...DEFAULT_SETTINGS, controleJornada: true };
@@ -93,4 +94,13 @@ test('backup CSV guarda o lançamento de período', async () => {
   const { toCSV } = await import('../js/calc.js');
   const csv = toCSV([{ tipo: 'periodo', data: '2026-01-01', ate: '2026-06-30', minutos: 6000, inicio: '—', fim: '—', descricao: 'x' }], DEFAULT_SETTINGS);
   const r = parseCSV(csv); assert.equal(r[0].at(-1), 'periodo_ate'); assert.equal(r[1].at(-1), '30/06/2026'); assert.equal(r[1][6], '100,00');
+});
+test('anotações: a fazer pela data mais próxima, feitas da mais recente, total previsto', () => {
+  const r = separarNotas([
+    { id: 'a', minutos: 60 }, { id: 'b', data: '2026-12-30', minutos: 90 }, { id: 'c', data: '2026-12-23' },
+    { id: 'd', feita: true, feitaEm: '2026-12-10', minutos: 500 }, { id: 'e', feita: true, data: '2026-12-20' },
+  ]);
+  assert.deepEqual(r.fazer.map((n) => n.id), ['c', 'b', 'a']);
+  assert.deepEqual(r.feitas.map((n) => n.id), ['e', 'd']);
+  assert.equal(r.previstoMin, 150);
 });

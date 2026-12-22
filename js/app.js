@@ -4,6 +4,7 @@ import {
   periodRange, shiftPeriod, rangeSummary, partesPeriodo, expandirPeriodos, horasParaMin, reivindicado,
 } from './calc.js';
 import { reportPDF } from './pdf.js';
+import { createNotas } from './notas.js';
 import { createNatal, NATAL_PADRAO, natalEpoca } from './natal.js';
 import { PET_TIPOS, PET_CORES, PET_GATOS, PET_RACAS, PET_HUMOR_NOME, petComandosDe, PET_PADRAO, PET_ITENS, PET_COMIDAS, petSVG, petSom, petCoracoes, petPote, createPetWorld, petEstadoIcone } from './pet.js';
 import { createLocalStore, createCloudStore, createArtifactStore, newId, slugApelido } from './store.js';
@@ -81,8 +82,9 @@ let prefs = {}; try { prefs = JSON.parse(localStorage.getItem('horas-casa:prefs'
 const savePrefs = () => { try { localStorage.setItem('horas-casa:prefs', JSON.stringify(prefs)); } catch { /* ok */ } };
 
 let store = null;
-let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null }, brutos = [];
-let tab = prefs.tab === 'hist' ? 'hist' : 'reg';
+let data = { entries: [], settings: { ...DEFAULT_SETTINGS }, ponto: null, notas: [] }, brutos = [];
+const VIEWS = { reg: '#vReg', hist: '#vHist', notas: '#vNotas' }; // aba -> seção da página
+let tab = VIEWS[prefs.tab] ? prefs.tab : 'reg';
 let per = { mode: ['semana', 'mes', 'ano'].includes(prefs.per) ? prefs.per : 'mes', ref: toISO(new Date()) };
 let openId = null, draft = null, q = '', pending = false;
 let filtroReiv = ['pend', 'reiv'].includes(prefs.filtroReiv) ? prefs.filtroReiv : 'todos'; // Histórico: todos | pendentes | reivindicados
@@ -144,16 +146,17 @@ async function boot() {
 }
 
 function busy() { const a = document.activeElement; return a && a.matches('input, select, textarea') && a.closest('.page'); }
+function mostrarView() { for (const k in VIEWS) $(VIEWS[k]).hidden = k !== tab; }
 function renderAll() {
   if (!store) return;
   const login = store.mode === 'cloud' && !conta;
   document.querySelector('.tabs').hidden = login;
   renderConta(); renderPet(login);
   if (login) { renderLogin(); return; }
-  $('#vReg').hidden = tab !== 'reg'; $('#vHist').hidden = tab !== 'hist';
-  if (busy()) { pending = true; return; }
+  mostrarView();
+  if (busy() && !(tab === 'notas' && notas.digitando())) { pending = true; return; }
   pending = false;
-  if (tab === 'reg') renderReg(); else renderHist();
+  if (tab === 'reg') renderReg(); else if (tab === 'hist') renderHist(); else notas.render();
   animar();
 }
 const ultimoValor = {};
@@ -172,7 +175,7 @@ function contar(v, doZero) {
   });
 }
 function animar() {
-  const v = tab === 'reg' ? $('#vReg') : $('#vHist');
+  const v = $(VIEWS[tab]);
   contar(v, entrada);
   if (entrada) { entrada = false; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); setTimeout(() => v.classList.remove('enter'), 900); }
   if (novoId) {
@@ -377,28 +380,30 @@ function renderLogin() {
   $('#semConta').onclick = () => { prefs.forcarLocal = true; savePrefs(); location.reload(); };
 }
 function dadosLocais() {
-  try { const d = JSON.parse(localStorage.getItem('horas-casa:v1') || 'null'); return d && Object.keys(d.entries || {}).length ? d : null; } catch { return null; }
+  try { const d = JSON.parse(localStorage.getItem('horas-casa:v1') || 'null'); return d && (Object.keys(d.entries || {}).length || Object.keys(d.notas || {}).length) ? d : null; } catch { return null; }
 }
 function avisoMigrar() {
   if (store.mode !== 'cloud' || prefs.migrado) return '';
   const d = dadosLocais(); if (!d) return '';
-  return `<div class="mig"><span>Há <b>${Object.keys(d.entries).length} registros</b> salvos só neste aparelho. Enviar para a sua conta?</span>
+  const nNotas = Object.keys(d.notas || {}).length;
+  return `<div class="mig"><span>Há <b>${Object.keys(d.entries || {}).length} registros${nNotas ? ` e ${nNotas} ${nNotas === 1 ? 'anotação' : 'anotações'}` : ''}</b> salvos só neste aparelho. Enviar para a sua conta?</span>
     <button class="btn pri" id="migSim">${ic('upload')}Enviar</button><button class="btn" id="migNao">Agora não</button></div>`;
 }
 async function migrar() {
   const d = dadosLocais(); if (!d) return;
-  const lista = Object.entries(d.entries).map(([id, e]) => ({ id, ...e }));
+  const lista = Object.entries(d.entries || {}).map(([id, e]) => ({ id, ...e }));
   const ids = new Set(data.entries.map((e) => e.id));
   await store.saveMany(lista.filter((e) => !ids.has(e.id)));
+  for (const [id, n] of Object.entries(d.notas || {})) if (!data.notas.some((x) => x.id === id)) await store.saveNota({ id, ...n });
   const ls = d.settings || {}, cs = data.settings;
   const cats = [...(cs.categorias || [])]; for (const c of ls.categorias || []) if (!cats.some((x) => x.id === c.id)) cats.push(c);
   await store.saveSettings({ ...ls, ...cs, nome: cs.nome || ls.nome || '', categorias: cats });
-  prefs.migrado = true; savePrefs(); toast(`${lista.length} registros enviados para a sua conta`);
+  prefs.migrado = true; savePrefs(); toast('Dados deste aparelho enviados para a sua conta');
 }
 function setTab(t) {
   tab = t; prefs.tab = t; savePrefs(); openId = null; draft = null; entrada = true;
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
-  $('#vReg').hidden = t !== 'reg'; $('#vHist').hidden = t !== 'hist';
+  notas.fecharEdicao(); mostrarView();
   renderAll(); window.scrollTo(0, 0);
 }
 
@@ -687,9 +692,18 @@ function exportar() {
   download(`${nome}.pdf`, reportPDF(data.entries, ini, fim, data.settings, perLabel()), 'application/pdf');
 }
 
+/* ---------- Aba Anotações (js/notas.js) ---------- */
+const notas = createNotas({
+  el: $('#vNotas'), dados: () => ({ notas: data.notas, settings: data.settings, brutos }), store: () => store, esc, ic, vazio, minParaTxt, toast,
+  lancar: (n) => { const h = hojeISO(); abrirNovo(n.data && n.data <= h ? n.data : h, 'horario', n); },
+  iniciar: async (n) => { if (data.ponto) await parar(); setTab('reg'); await iniciar(n.texto.replace(/\s+/g, ' ').slice(0, 200), n.categoriaId); },
+  festejar: () => mundo?.reagir('comemora'),
+});
+
 /* ---------- Pop-up: adicionar horário ---------- */
 let nv = null;
-function abrirNovo(iso = hojeISO(), modo = 'horario') {
+// nota: anotação de onde vieram as horas (preenche o pop-up e é marcada como feita ao salvar).
+function abrirNovo(iso = hojeISO(), modo = 'horario', nota = null) {
   const ts = turnosDoDia(parseISO(iso).getDay(), data.settings);
   // Sugere começar onde o último registro do dia terminou (lançamentos de período não têm horário: ficam de fora).
   const ult = data.entries.filter((e) => e.data === iso && !e.origem && e.minutos == null).sort((a, b) => b.fim.localeCompare(a.fim))[0];
@@ -697,8 +711,10 @@ function abrirNovo(iso = hojeISO(), modo = 'horario') {
   let fim = iso === hojeISO() && nowHM() > inicio ? nowHM() : ts.find((t) => t.fim > inicio)?.fim || '17:00';
   // Nunca sugerir um fim antes do início (virava "20h00, termina no dia seguinte"): sugere 1 hora depois.
   if (fim <= inicio) { const m = Math.min(hm2min(inicio) + 60, 23 * 60 + 59); fim = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+  if (nota?.minutos) { const m = (hm2min(inicio) + Math.min(nota.minutos, 1439)) % 1440; fim = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
   const y = new Date().getFullYear();
   nv = { id: newId(), data: iso, inicio, fim, pausaMin: 0, categoriaId: prefs.catId || '', descricao: '', modo, pde: nv?.pde || `${y}-01-01`, pate: nv?.pate || `${y}-06-30`, horas: '' };
+  if (nota) Object.assign(nv, { notaId: nota.id, descricao: nota.texto.replace(/\s+/g, ' ').slice(0, 200), categoriaId: nota.categoriaId || '', horas: nota.minutos ? minParaTxt(nota.minutos) : '' });
   drawNovo(); const d = $('#dlgNovo'); if (!d.open) d.showModal();
 }
 function nvInfo() {
@@ -773,14 +789,15 @@ function bindNovo() {
       if (!nv.pde || !nv.pate || nv.pate < nv.pde) return toast('A data final precisa ser depois da inicial.');
       if (!min) return toast('Informe o total de horas, ex.: 100 ou 12:30.');
       const s = { id: nv.id, tipo: 'periodo', data: nv.pde, ate: nv.pate, minutos: min, inicio: '—', fim: '—', pausaMin: 0, categoriaId: nv.categoriaId, descricao: nv.descricao };
+      const desligar = nv.notaId ? notas.lancada(nv.notaId, s.id) : null;
       await store.saveEntry(s); d.close(); mundo?.reagir('comemora'); mundo?.falar('Anotado!');
-      toast(`Lançado: ${fmtH(min)} de ${brData(s.data)} a ${brData(s.ate)}`, 'Desfazer', () => store.deleteEntry(s.id)); return;
+      toast(`Lançado: ${fmtH(min)} de ${brData(s.data)} a ${brData(s.ate)}`, 'Desfazer', () => { desligar?.(); return store.deleteEntry(s.id); }); return;
     }
     if (e.target.closest('#nvSalvar')) {
       if (!nv.data || !nv.inicio || !nv.fim || !entryMinutes(nv)) return toast('Informe quando começou e quando terminou.');
-      const s = nv; novoId = s.id; await store.saveEntry(s); d.close();
+      const s = nv, desligar = s.notaId ? notas.lancada(s.notaId, s.id) : null; novoId = s.id; await store.saveEntry(s); d.close();
       mundo?.reagir('comemora'); mundo?.falar('Anotado!');
-      toast(`Adicionado: ${fmtH(entryMinutes(s))}${s.data !== hojeISO() ? ` em ${br(s.data)}` : ''}`, 'Desfazer', () => store.deleteEntry(s.id));
+      toast(`Adicionado: ${fmtH(entryMinutes(s))}${s.data !== hojeISO() ? ` em ${br(s.data)}` : ''}`, 'Desfazer', () => { desligar?.(); return store.deleteEntry(s.id); });
     }
   });
   d.addEventListener('input', (e) => { const k = e.target.dataset.n; if (!k) return;

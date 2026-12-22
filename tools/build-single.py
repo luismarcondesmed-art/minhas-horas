@@ -12,6 +12,7 @@ store = strip(store).replace("const SDK = 'https://www.gstatic.com/firebasejs/13
 pdf = strip((root/'js/pdf.js').read_text())
 pet = strip((root/'js/pet.js').read_text())
 natal = strip((root/'js/natal.js').read_text())
+notas = strip((root/'js/notas.js').read_text())
 app = strip((root/'js/app.js').read_text())
 # boot sem Firebase e sem service worker
 app = re.sub(r"  \} else \{\n    let cfg = null;[\s\S]*?else store = createLocalStore\(\);\n  \}", "  } else store = createLocalStore();", app)
@@ -28,7 +29,7 @@ html = html.replace('href="icons/icon.svg"', f'href="{icon}"')
 html = html.replace('<link rel="stylesheet" href="css/styles.css">', f'<style>\n{css}\n</style>')
 # logs técnicos só no site publicado (o arquivo único e o artifact não enviam nada)
 html = html.replace('  <script src="js/logs.js"></script>\n', '')
-html = html.replace('<script type="module" src="js/app.js"></script>', f'<script>\n(() => {{\n{calc}\n{pdf}\n{pet}\n{natal}\n{store}\n{app}\n}})();\n</script>')
+html = html.replace('<script type="module" src="js/app.js"></script>', f'<script>\n(() => {{\n{calc}\n{pdf}\n{pet}\n{natal}\n{store}\n{notas}\n{app}\n}})();\n</script>')
 out = root.parent/'minhas-horas.html'
 out.write_text(html)
 print(out, len(html))
