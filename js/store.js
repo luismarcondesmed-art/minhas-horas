@@ -2,7 +2,7 @@
 //  - Nuvem (Firebase Auth + Cloud Firestore): sincroniza entre dispositivos, funciona offline.
 //  - Local (localStorage): usado enquanto o firebase-config.js não estiver preenchido.
 // Estrutura no Firestore:
-//   users/{uid}                 -> { settings }
+//   users/{uid}                 -> { settings, ponto, notas: { [id]: anotação } }
 //   users/{uid}/registros/{id}  -> { data, inicio, fim, pausaMin, categoriaId, descricao, atualizadoEm }
 
 import { DEFAULT_SETTINGS } from './calc.js';
@@ -21,6 +21,19 @@ function clean(e) {
   };
 }
 
+// Anotações de horas extras (feitas e a fazer). Na nuvem ficam no documento do usuário, um campo por anotação:
+// cada gravação mexe só na própria anotação, e as regras do Firestore já permitem.
+function cleanNota(n) {
+  return {
+    texto: String(n.texto || ''), feita: !!n.feita,
+    data: n.data || '', minutos: Math.max(0, Math.round(Number(n.minutos) || 0)),
+    categoriaId: n.categoriaId || '',
+    criadaEm: Number(n.criadaEm) || Date.now(), feitaEm: n.feitaEm || '',
+    registroId: n.registroId || '', // registro criado por "Lançar horas"
+  };
+}
+const listaNotas = (m) => Object.entries(m || {}).map(([id, n]) => ({ id, ...n }));
+
 export function createLocalStore() {
   const K = 'horas-casa:v1';
   const load = () => {
@@ -33,6 +46,7 @@ export function createLocalStore() {
     entries: Object.entries(db.entries).map(([id, s]) => ({ id, ...s })),
     settings: { ...DEFAULT_SETTINGS, ...db.settings },
     ponto: db.ponto || null,
+    notas: listaNotas(db.notas),
   });
   const persist = () => { localStorage.setItem(K, JSON.stringify(db)); emit(); };
   window.addEventListener('storage', (e) => { if (e.key === K) { db = load(); emit(); } });
@@ -45,6 +59,8 @@ export function createLocalStore() {
     async deleteEntry(id) { delete db.entries[id]; persist(); },
     async saveSettings(st) { db.settings = st; persist(); },
     async savePonto(p) { db.ponto = p; persist(); },
+    async saveNota(n) { const id = n.id || newId(); (db.notas ||= {})[id] = cleanNota(n); persist(); return id; },
+    async deleteNota(id) { delete db.notas?.[id]; persist(); },
     exportAll() { return load(); },
     async clearAll() { db = { entries: {}, settings: {} }; persist(); },
   };
@@ -54,22 +70,23 @@ export function createLocalStore() {
 // numa área privada de quem está usando (data/users/<id>). Abre igual em qualquer aparelho logado no Claude.
 export function createArtifactStore(db, uid) {
   const col = db.collection('data/users/' + uid);
-  let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null, listener = null, loaded = false, liberar;
+  let entries = [], notas = [], settings = { ...DEFAULT_SETTINGS }, ponto = null, listener = null, loaded = false, liberar;
   const carregou = new Promise((r) => (liberar = r));
-  const emit = () => listener?.({ entries, settings, ponto, loaded });
+  const emit = () => listener?.({ entries, settings, ponto, notas, loaded });
   const queue = new Map(); // uma escrita por vez por documento
   const write = (id, fn) => { const prev = queue.get(id) || Promise.resolve();
     const next = prev.catch(() => {}).then(fn); queue.set(id, next); return next; };
   const unsub = col.onSnapshot((snap) => {
-    loaded = true; const es = [];
+    loaded = true; const es = [], ns = [];
     let st = {}, pt = null;
     for (const d of snap.docs) {
       const v = d.data();
       if (d.id === 'settings') st = v.settings || {};
       else if (d.id === 'ponto') pt = v.ponto || null;
       else if (d.id.startsWith('r-')) es.push({ id: d.id.slice(2), ...v });
+      else if (d.id.startsWith('n-')) ns.push({ id: d.id.slice(2), ...v });
     }
-    entries = es; settings = { ...DEFAULT_SETTINGS, ...st }; ponto = pt; liberar(); emit();
+    entries = es; notas = ns; settings = { ...DEFAULT_SETTINGS, ...st }; ponto = pt; liberar(); emit();
   }, (e) => { console.error(e); store.onError?.(e); });
   const store = {
     mode: 'claude',
@@ -81,6 +98,8 @@ export function createArtifactStore(db, uid) {
     async deleteEntry(id) { await write('r-' + id, () => col.doc('r-' + id).delete()); },
     async saveSettings(st) { await write('settings', () => col.doc('settings').set({ settings: st })); },
     async savePonto(p) { await write('ponto', () => col.doc('ponto').set({ ponto: p })); },
+    async saveNota(n) { const id = n.id || newId(); await write('n-' + id, () => col.doc('n-' + id).set(cleanNota(n))); return id; },
+    async deleteNota(id) { await write('n-' + id, () => col.doc('n-' + id).delete()); },
   };
   return store;
 }
@@ -106,9 +125,9 @@ export async function createCloudStore(config, { onAuth }) {
   });
 
   let uid = null, unsubs = [], listener = null;
-  let entries = [], settings = { ...DEFAULT_SETTINGS }, ponto = null;
+  let entries = [], notas = [], settings = { ...DEFAULT_SETTINGS }, ponto = null;
   let temAjustes = false, temRegistros = false; // primeira resposta (nuvem ou cópia do aparelho) já chegou?
-  const emit = () => listener?.({ entries, settings, ponto, loaded: !uid || (temAjustes && temRegistros) });
+  const emit = () => listener?.({ entries, settings, ponto, notas, loaded: !uid || (temAjustes && temRegistros) });
   // Sem internet o Firestore grava na hora no aparelho, mas a promessa só termina quando o servidor confirma.
   // Esperar por ela travava o site offline (o cronômetro não parava, a janela não fechava). Aqui se espera no máximo um instante.
   const gravar = (p) => {
@@ -126,7 +145,7 @@ export async function createCloudStore(config, { onAuth }) {
     if (!uid) return;
     unsubs.push(fs.onSnapshot(fs.doc(db, 'users', uid), (snap) => {
       settings = { ...DEFAULT_SETTINGS, ...(snap.data()?.settings || {}) };
-      ponto = snap.data()?.ponto || null; temAjustes = true; liberar?.(); emit();
+      ponto = snap.data()?.ponto || null; notas = listaNotas(snap.data()?.notas); temAjustes = true; liberar?.(); emit();
     }, falhouLer));
     unsubs.push(fs.onSnapshot(fs.collection(db, 'users', uid, 'registros'), (snap) => {
       entries = snap.docs.map((d) => ({ id: d.id, ...d.data() })); temRegistros = true; emit();
@@ -181,12 +200,14 @@ export async function createCloudStore(config, { onAuth }) {
     async saveSettings(st) { await gravar(fs.setDoc(fs.doc(db, 'users', uid), { settings: st }, { merge: true })); },
     // Cronômetro em andamento fica na nuvem: começa no celular, para no PC.
     async savePonto(p) { await gravar(fs.setDoc(fs.doc(db, 'users', uid), { ponto: p }, { merge: true })); },
+    async saveNota(n) { const id = n.id || newId(); await gravar(fs.setDoc(fs.doc(db, 'users', uid), { notas: { [id]: cleanNota(n) } }, { merge: true })); return id; },
+    async deleteNota(id) { await gravar(fs.setDoc(fs.doc(db, 'users', uid), { notas: { [id]: fs.deleteField() } }, { merge: true })); },
   };
 
   authMod.onAuthStateChanged(auth, (u) => {
     uid = u?.uid || null;
     store.user = u ? { nome: u.displayName, email: u.email, foto: u.photoURL, anonimo: u.isAnonymous, apelido: u.email?.endsWith('@' + APELIDO_DOM) ? u.email.split('@')[0] : null } : null;
-    entries = []; settings = { ...DEFAULT_SETTINGS }; ponto = null; temAjustes = temRegistros = false;
+    entries = []; notas = []; settings = { ...DEFAULT_SETTINGS }; ponto = null; temAjustes = temRegistros = false;
     carregou = new Promise((r) => (liberar = r));
     attach();
     emit(); // antes do onAuth: a tela já sabe que os dados desta conta ainda estão chegando

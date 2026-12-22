@@ -5,7 +5,7 @@
 // Script clássico (não módulo), carregado antes do app para pegar até erros de carregamento.
 (() => {
   'use strict';
-  const VERSAO = '2026-12-22.1';
+  const VERSAO = '2026-12-22.2';
   const PROJETO = 'minhas-horas-pa0y';
   const CHAVE = 'AIzaSyDADfiBhnIH44M_01OnYL6Oz6cch_a6NDQ';
   const DESTINO = `https://firestore.googleapis.com/v1/projects/${PROJETO}/databases/(default)/documents/logs?key=${CHAVE}`;

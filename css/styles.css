@@ -2136,13 +2136,14 @@ body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); 
 .brand { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 
 /* trilho das abas + pílula que desliza */
-.tabs { --pad: 4px; flex: none; height: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: var(--pad); position: relative; isolation: isolate;
+.tabs { --pad: 4px; flex: none; height: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: var(--pad); position: relative; isolation: isolate;
   border-radius: 999px; background: color-mix(in srgb, var(--accent) 7%, var(--soft)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, var(--line)); }
-.tabs::before { content: ''; position: absolute; z-index: -1; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc(50% - var(--pad));
+.tabs::before { content: ''; position: absolute; z-index: -1; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad)) / 3);
   border-radius: 999px; background: var(--surface);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 18%, transparent), 0 4px 12px -4px color-mix(in srgb, var(--accent) 38%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
   transition: transform .35s cubic-bezier(.34, 1.4, .5, 1), background .25s; }
 .tabs:has([data-tab="hist"][aria-selected="true"])::before { transform: translateX(100%); }
+.tabs:has([data-tab="notas"][aria-selected="true"])::before { transform: translateX(200%); }
 .tabs button, .tabs button[aria-selected="true"] { position: relative; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 7px;
   height: 40px; padding: 0 18px; margin: 0; border: 0; border-radius: 999px; background: none; font-size: 15.5px; color: var(--muted); white-space: nowrap; transition: color .2s; }
 .tabs button::after, .tabs button[aria-selected="true"]::after { content: none; display: none; }
@@ -2171,6 +2172,11 @@ body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); 
 .tools .conta:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--soft)); }
 .natal-sino[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--soft)); }
 
+/* janela estreita no computador e tablet: as abas também descem para a 2ª linha */
+@media (min-width: 641px) and (max-width: 860px) {
+  .top-in { height: auto; flex-wrap: wrap; gap: 6px 12px; padding-top: 8px; padding-bottom: 10px; }
+  .tabs { order: 3; flex: 1 1 100%; }
+}
 /* celular: duas linhas */
 @media (max-width: 640px) {
   .top-in { height: auto; flex-wrap: wrap; gap: 6px 8px; padding-top: 8px; padding-bottom: 10px; }
@@ -2193,6 +2199,45 @@ body:has(.pet:not([hidden])) .page { padding-bottom: calc(170px + var(--sa-b)); 
   .conta:not(:has(img, .av)) { padding: 3px 9px; height: 34px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .tabs::before, .tabs button .ic { transition: none; } }
+
+/* ======== v30: aba Anotações ======== */
+.nota-nova { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sombra-card); }
+.nota-nova:focus-within { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.nota-nova textarea, .nota.editando textarea { display: block; resize: none; font-size: 18px; field-sizing: content; max-height: 40vh; }
+.nota-campos { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px 16px; margin-top: 14px; }
+.nota-campos .line { min-width: 0; }
+.nota-pe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.nota-nova .nota-pe { justify-content: space-between; }
+.nota-esp { flex: 1; }
+.nota { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 4px 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.nota.editando { display: block; padding: 12px 0 16px; }
+.nota-ck { width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; border-radius: 14px; margin-left: -8px; }
+.nota-ck span { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--muted); border-radius: 50%; color: transparent; transition: background .2s, border-color .2s; }
+.nota-ck .ic { width: 15px; height: 15px; }
+.nota-ck:hover span { border-color: var(--ok); color: var(--ok); }
+.nota-ck[aria-checked="true"] span { background: var(--ok); border-color: var(--ok); color: var(--bg); }
+.nota-b { min-width: 0; min-height: 44px; padding: 6px 4px; border: 0; background: none; text-align: left; border-radius: 10px; }
+.nota-b:hover .nota-t { color: var(--accent); }
+.nota-t { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nota.feita .nota-t { color: var(--muted); }
+.nota-m { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: 14px; color: var(--muted); }
+.nota-m > span { display: inline-flex; align-items: center; gap: 5px; }
+.nota-m .ic { width: 14px; height: 14px; }
+.nota-m i { width: 7px; height: 7px; border-radius: 50%; }
+.nota-m .atrasada { color: var(--neg); }
+.nota-m .lancada { color: var(--ok); }
+.nota-ck:focus-visible, .nota-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nota-mais { margin-top: 14px; }
+@media (max-width: 640px) {
+  .nota-campos { grid-template-columns: 1fr 1fr; }
+  .nota-atv { grid-column: 1 / -1; }
+  .nota { grid-template-columns: 40px 1fr; }
+  .nota-l { grid-column: 2; justify-self: start; margin: 0 0 4px 4px; }
+}
+@media (max-width: 380px) {
+  .tabs button, .tabs button[aria-selected="true"] { padding: 0 4px; gap: 5px; font-size: 14px; }
+  .tabs button .ic, .tabs button[aria-selected="true"] .ic { width: 16px; height: 16px; }
+}
 
 /* ---------- v29: facilidades de uso ---------- */
 .comecou { display: flex; justify-content: center; align-items: center; gap: 6px; margin: -14px 0 16px; color: var(--muted); font-size: 15px; }
